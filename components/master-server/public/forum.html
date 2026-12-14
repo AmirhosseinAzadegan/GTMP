@@ -1,0 +1,72 @@
+<!doctype html>
+<html dir="rtl" lang="fa">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فروم GTMP</title>
+<style>
+body{margin:0;background:#05070E;color:#E6E8EE;font-family:Vazirmatn,Tahoma,system-ui}
+header{padding:14px 18px;border-bottom:1px solid rgba(212,175,55,.15);display:flex;gap:12px;align-items:center;background:#070A12}
+.wrap{max-width:820px;margin:0 auto;padding:20px 16px}
+.card{background:#11162A;border:1px solid rgba(212,175,55,.12);border-radius:16px;padding:16px;margin-top:14px}
+input,textarea,button{width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:#0B0F1E;color:#fff;margin-top:8px;box-sizing:border-box;font-family:inherit}
+button{background:linear-gradient(90deg,#D4AF37,#FFD86B);color:#000;font-weight:800;cursor:pointer}
+.small{font-size:12px;color:#9AA0B2}a{color:#FFD86B}.err{color:#F87171;font-size:12px}
+.post h3{margin:0 0 6px;color:#FFD86B}
+</style>
+</head>
+<body>
+<header>
+  <b style="color:#FFD86B">فروم GTMP</b>
+  <span class="small" id="who">ورود با همان شماره لانچر</span>
+  <a href="https://gtmp.ir" style="margin-right:auto;font-size:12px">gtmp.ir</a>
+</header>
+<div class="wrap">
+  <div class="card" id="login">
+    <input id="name" placeholder="نام (ثبت‌نام)">
+    <input id="mobile" placeholder="09xxxxxxxxx" dir="ltr" maxlength="11">
+    <button type="button" id="b1">ارسال کد</button>
+    <input id="code" placeholder="کد ۶ رقمی" dir="ltr" maxlength="6" style="display:none">
+    <button type="button" id="b2" style="display:none">ورود</button>
+    <div class="err" id="err"></div>
+  </div>
+  <div class="card" id="composer" style="display:none">
+    <input id="title" placeholder="عنوان موضوع">
+    <textarea id="body" rows="5" placeholder="متن"></textarea>
+    <button type="button" id="b3">ارسال در فروم</button>
+  </div>
+  <div id="list"></div>
+</div>
+<script>
+const TOKEN='stark_token'
+function t(){return localStorage.getItem(TOKEN)||''}
+async function load(){
+  const r=await fetch('/api/forum/posts'); const j=await r.json()
+  document.getElementById('list').innerHTML=(j.posts||[]).map(p=>'<div class="card post"><h3>'+p.title+'</h3><div class="small">'+p.author+' — '+new Date(p.at).toLocaleString('fa-IR')+'</div><p>'+p.body+'</p></div>').join('')||'<p class="small">هنوز موضوعی نیست.</p>'
+}
+function logged(me){
+  document.getElementById('login').style.display='none'
+  document.getElementById('composer').style.display='block'
+  document.getElementById('who').textContent=me.name+' — '+me.mobile
+}
+document.getElementById('b1').onclick=async()=>{
+  const mobile=document.getElementById('mobile').value.trim(), name=document.getElementById('name').value.trim()
+  const r=await fetch('/api/auth/request-otp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mobile,name,mode:name?'register':'login'})})
+  const j=await r.json(); if(!r.ok){document.getElementById('err').textContent=j.error||'خطا';return}
+  document.getElementById('code').style.display='block'; document.getElementById('b2').style.display='block'
+  if(j.debugCode) document.getElementById('err').textContent='کد توسعه: '+j.debugCode
+}
+document.getElementById('b2').onclick=async()=>{
+  const mobile=document.getElementById('mobile').value.trim(), name=document.getElementById('name').value.trim(), code=document.getElementById('code').value.trim()
+  const r=await fetch('/api/auth/verify-otp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mobile,code,name})})
+  const j=await r.json(); if(!r.ok){document.getElementById('err').textContent=j.error||'کد';return}
+  localStorage.setItem(TOKEN,j.token); logged({name:j.name,mobile:j.mobile})
+}
+document.getElementById('b3').onclick=async()=>{
+  const r=await fetch('/api/forum/posts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t()},body:JSON.stringify({title:document.getElementById('title').value,body:document.getElementById('body').value})})
+  const j=await r.json(); if(!r.ok){alert(j.error||'خطا');return} load()
+}
+fetch('/api/me',{headers:{Authorization:'Bearer '+t()}}).then(r=>r.ok?r.json():null).then(m=>{if(m)logged(m)}).catch(()=>{})
+load()
+</script>
+</body>
+</html>

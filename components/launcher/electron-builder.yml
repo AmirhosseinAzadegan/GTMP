@@ -1,0 +1,48 @@
+appId: com.gt.launcher
+productName: GTMP
+copyright: Copyright © 2026 GT — GTMP | Black Gold Blue
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - dist-electron/**/*
+extraResources:
+  - from: resources/native-client
+    to: native-client
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  publisherName: GT
+  artifactName: GTMP-Setup-${version}.${ext}
+  signAndEditExecutable: false
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  allowElevation: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: GT
+  installerHeader: build/installerHeader.bmp
+  installerSidebar: build/installerSidebar.bmp
+  uninstallerSidebar: build/uninstallerSidebar.bmp
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  displayLanguageSelector: false
+  menuCategory: GTMP
+  include: build/installer.nsh
+  warningsAsErrors: false
+  artifactName: GTMP-Setup-${version}.${ext}
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+linux:
+  target: AppImage
+  icon: build/icon.png
+  category: Game
+  artifactName: GTMP-${version}.${ext}
+publish:
+  provider: generic
+  url: https://cdn.gtmp.ir/releases/
