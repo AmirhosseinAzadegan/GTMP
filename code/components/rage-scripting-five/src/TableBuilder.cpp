@@ -89,6 +89,11 @@ static void DoMapping()
 	{
 		versionIdx = xbr::Build::Summer_2025;
 	}
+	else if (strncmp(buildString, "Dec 12 2024", 11) == 0)
+	{
+		// GTA V 1.0.3411.0 uses the existing 2944+ native mapping column.
+		versionIdx = 3411;
+	}
 	else if (strncmp(buildString, "Dec  5 2024", 11) == 0)
 	{
 		versionIdx = 3407;

@@ -355,9 +355,9 @@ static void* pgStreamerRead(uint32_t handle, datResourceChunk* outChunks, int nu
 		{
 			for (int i = 0; i < numChunks; i++)
 			{
-				if (outChunks[i].size > 100000000)
+				if (outChunks[i].size > 2048000000)
 				{
-					FatalError("ERR_STR_FAILURE_3: page %d in paged resource %s is over 100 MB in size (%.2f MB), which is unsupported by RAGE.", i, fileName, outChunks[i].size / 1000.0 / 1000.0);
+					FatalError("ERR_STR_FAILURE_3: page %d in paged resource %s is over 2048 MB in size (%.2f MB), which is unsupported by RAGE.", i, fileName, outChunks[i].size / 1000.0 / 1000.0);
 				}
 			}
 

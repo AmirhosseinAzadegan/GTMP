@@ -29,10 +29,17 @@ inline const wchar_t* MakeCfxSubProcess(const std::wstring& processType, const s
 	{
 		auto sub = MakeRelativeCitPath(fmt::sprintf(L"CitizenFX_SubProcess_%s.bin", origin));
 
-		if (GetFileAttributesW(sub.c_str()) != INVALID_FILE_ATTRIBUTES)
+		const auto subAttributes = GetFileAttributesW(sub.c_str());
+		if (subAttributes == INVALID_FILE_ATTRIBUTES || (subAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
 		{
-			wcscpy_s(fxApplicationName, sub.c_str());
+			auto message = fmt::sprintf(
+				L"GTMP cannot start because a required subprocess is missing:\n%s\n\nNo alternate executable will be used.",
+				sub.c_str());
+			OutputDebugStringW(message.c_str());
+			ExitProcess(ERROR_FILE_NOT_FOUND);
 		}
+
+		wcscpy_s(fxApplicationName, sub.c_str());
 	}
 
 	// make the out directory

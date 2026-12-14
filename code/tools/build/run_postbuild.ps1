@@ -17,7 +17,17 @@ $LayoutDir = Resolve-Path $LayoutDir
 $InstRoot = "$PSScriptRoot\..\..\..\"
 $ErrorActionPreference = "Stop"
 
+# This is the real output declared by CfxPostbuild in premake5_layout.lua.
+# It is written only after the post-build layout work succeeds, so MSBuild
+# can correctly track the custom-build step without a dummy output.
+$PostbuildStamp = Join-Path $PSScriptRoot "postbuild.stamp"
+function Write-PostbuildStamp {
+    $status = if ($env:CI) { "skipped-ci" } else { "completed" }
+    [System.IO.File]::WriteAllText($PostbuildStamp, ("GTMP postbuild {0} {1}`r`n" -f $status, (Get-Date -Format o)), [System.Text.Encoding]::ASCII)
+}
+
 if ($env:CI) {
+    Write-PostbuildStamp
     return
 }
 
@@ -190,3 +200,5 @@ if (!$IsServer) {
     Remove-Item -Force $LayoutDir\citizen\scripting\v8\natives_0*.*
     Remove-Item -Force $LayoutDir\citizen\scripting\v8\natives_2*.*
 }
+
+Write-PostbuildStamp

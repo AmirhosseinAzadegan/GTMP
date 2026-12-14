@@ -350,13 +350,55 @@ static HookFunction hookFunction([] ()
 		CDynamicEntitySyncTreeBase = hook::get_address<void*>(hook::get_pattern("48 8D 05 ? ? ? ? 48 8D 9F ? ? ? ? 48 89 07 48 8B CB E8 ? ? ? ? 33 C9"), 3, 7);
 	}
 
+	auto scriptObjInfoPattern = hook::pattern("48 8D 05 ? ? ? ? 89 8B 14 01 00 00 48 89 83 C8 00 00 00");
+	ptrdiff_t scriptObjInfoCallOffset = 0;
+	bool scriptObjInfoUsesCall = false;
+	// The retail executable can be newer than the cross-build selected by the client.
+	// Probe its verified signatures directly, then fall back to the legacy call site.
+	if (scriptObjInfoPattern.size() == 0)
+	{
+		scriptObjInfoPattern = hook::pattern("48 89 33 E8 ? ? ? ? 48 8D 8F ? ? ? ? E8 ? ? ? ? 48 8B 5C 24");
+		scriptObjInfoCallOffset = 3;
+		scriptObjInfoUsesCall = true;
+		if (scriptObjInfoPattern.size() == 0)
+		{
+			scriptObjInfoPattern = hook::pattern("E8 ? ? ? ? 48 8D 9F ? ? ? ? 48 8B CB E8 ? ? ? ? 48 8B 74 2");
+			scriptObjInfoCallOffset = 0;
+		}
+	}
+	auto scriptObjInfoMatch = scriptObjInfoPattern.count(1).get(0).get<void>(scriptObjInfoCallOffset);
+	auto scriptObjInfoTypeInfo = scriptObjInfoUsesCall
+		? hook::get_address<void*>((intptr_t)hook::get_call(scriptObjInfoMatch) + 0x8B, 3, 7)
+		: hook::get_address<void*>(scriptObjInfoMatch, 3, 7);
+
+	auto projectBaseSyncParentNodePattern = hook::pattern("48 8D 05 ? ? ? ? 48 8D BD");
+	if (projectBaseSyncParentNodePattern.size() == 0)
+	{
+		projectBaseSyncParentNodePattern = hook::pattern("48 8D 05 ? ? ? ? 48 89 03 48 8D 9F ? ? ? ? 48 8B CB E8 ? ? ? ? 33 ED");
+	}
+	auto projectBaseSyncParentNode = hook::get_address<void*>(projectBaseSyncParentNodePattern.count(1).get(0).get<void>(), 3, 7);
+
+	auto projectSyncTreePattern = hook::pattern("48 8D 05 ? ? ? ? 89 9F ? ? ? ? 48 89 07 C6 87");
+	if (projectSyncTreePattern.size() == 0)
+	{
+		projectSyncTreePattern = hook::pattern("48 8D 05 ? ? ? ? 89 9F ? ? ? ? 48 89 07 48 89 AF");
+	}
+	auto projectSyncTree = hook::get_address<void*>(projectSyncTreePattern.count(1).get(0).get<void>(), 3, 7);
+
+	auto physicalSyncTreeBasePattern = hook::pattern("48 8D 05 ? ? ? ? 48 8D 9F ? ? ? ? 48 89 07 48 8B CB E8 ? ? ? ? 33 C9");
+	if (physicalSyncTreeBasePattern.size() == 0)
+	{
+		physicalSyncTreeBasePattern = hook::pattern("48 8D 05 ? ? ? ? 48 8D 9F ? ? ? ? 48 89 07 48 8B CB E8 ? ? ? ? 33 ED");
+	}
+	auto physicalSyncTreeBase = hook::get_address<void*>(physicalSyncTreeBasePattern.count(1).get(0).get<void>(), 3, 7);
+
 	g_vtableToTypeNameMapping = {
 		{
 			hook::get_address<void*>(hook::get_pattern("48 8D 05 ? ? ? ? 48 8B CF 48 89 07 8B 43"), 3, 7),
 			"CGameScriptId"
 		},
 		{
-			xbr::IsGameBuildOrGreater<3407>() ? hook::get_address<void*>(hook::get_pattern("48 8D 05 ? ? ? ? 89 8B 14 01 00 00 48 89 83 C8 00 00 00"), 3, 7) : hook::get_address<void*>((intptr_t)hook::get_call(hook::get_pattern("E8 ? ? ? ? 48 8D 9F ? ? ? ? 48 8B CB E8 ? ? ? ? 48 8B 74 2")) + 0x8B, 3, 7),
+			scriptObjInfoTypeInfo,
 			"CGameScriptObjInfo"
 		},
 		{
@@ -368,7 +410,7 @@ static HookFunction hookFunction([] ()
 			"netSyncDataNode"
 		},
 		{
-			hook::get_address<void*>(xbr::IsGameBuildOrGreater<3407>() ? hook::get_pattern("48 8D 05 ? ? ? ? 48 8D BD") : hook::get_pattern("48 8D 05 ? ? ? ? 48 89 03 48 8D 9F ? ? ? ? 48 8B CB E8 ? ? ? ? 33 ED"), 3, 7),
+			projectBaseSyncParentNode,
 			"CProjectBaseSyncParentNode"
 		},
 		{
@@ -376,11 +418,11 @@ static HookFunction hookFunction([] ()
 			"netSyncTree"
 		},
 		{
-			hook::get_address<void*>(xbr::IsGameBuildOrGreater<3407>() ? hook::get_pattern("48 8D 05 ? ? ? ? 89 9F ? ? ? ? 48 89 07 C6 87") : hook::get_pattern("48 8D 05 ? ? ? ? 89 9F ? ? ? ? 48 89 07 48 89 AF"), 3, 7),
+			projectSyncTree,
 			"CProjectSyncTree"
 		},
 		{
-			hook::get_address<void*>(xbr::IsGameBuildOrGreater<3407>() ? hook::get_pattern("48 8D 05 ? ? ? ? 48 8D 9F ? ? ? ? 48 89 07 48 8B CB E8 ? ? ? ? 33 C9") :  hook::get_pattern("48 8D 05 ? ? ? ? 48 8D 9F ? ? ? ? 48 89 07 48 8B CB E8 ? ? ? ? 33 ED"), 3, 7),
+			physicalSyncTreeBase,
 			"CPhysicalSyncTreeBase"
 		},
 		{

@@ -256,6 +256,13 @@ private:
 
 bool Updater_RunUpdate(std::initializer_list<std::string> wantedCachesList)
 {
+	// GTMP ships the verified native runtime and project-owned resources.
+	// Never contact the upstream Cfx/FiveM updater or download runtime files
+	// such as socialclub.pak during launch. Returning success lets the
+	// caller continue with the packaged offline runtime.
+	(void)wantedCachesList;
+	return true;
+#if 0
 	std::unordered_set<std::string> wantedCaches{
 		wantedCachesList
 	};
@@ -608,6 +615,7 @@ bool Updater_RunUpdate(std::initializer_list<std::string> wantedCachesList)
 	}
 
 	return retval;
+#endif
 }
 
 bool CheckFileOutdatedWithUI(const wchar_t* fileName, const std::vector<std::array<uint8_t, 20>>& validHashes, uint64_t* fileStart, uint64_t fileTotal, std::array<uint8_t, 20>* foundHash, size_t checkSize)

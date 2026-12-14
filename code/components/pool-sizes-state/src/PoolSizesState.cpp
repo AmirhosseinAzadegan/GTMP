@@ -23,7 +23,22 @@ namespace fx
 {
 	std::optional<std::unordered_map<std::string, uint32_t>> PoolSizeManager::limits = std::nullopt;
 
-	std::unordered_map<std::string, uint32_t> PoolSizeManager::sizeIncrease = std::unordered_map<std::string, uint32_t>();
+	std::unordered_map<std::string, uint32_t> PoolSizeManager::sizeIncrease = std::unordered_map<std::string, uint32_t>
+{
+	// GTMP defaults — unlimited streaming for heavy RP servers
+	{ "TxdStore", 150000 },
+	{ "Vehicles", 2048 },
+	{ "VehicleStreamRequest", 1024 },
+	{ "VehicleStreamRender", 1024 },
+	{ "VehicleStruct", 2048 },
+	{ "HandlingData", 2048 },
+	{ "StaticBounds", 65536 },
+	{ "PtFxAssetStore", 8192 },
+	{ "ScaleformStore", 2048 },
+	{ "ScriptStore", 4096 },
+	{ "fwLodNode", 16384 },
+	{ "QuadTreeNodes", 16384 }
+};
 
 #ifndef IS_FXSERVER
 	void PoolSizeManager::FetchIncreaseRequest()

@@ -86,8 +86,12 @@ bool Bootstrap_DoBootstrap()
 		return DL_RequestURL(va(CFX_UPDATER_URL "/heads/" CONTENT_NAME "/%s?time=%lld", updateChannel, _time64(NULL)), bootstrapVersion, sizeof(bootstrapVersion), contentHeaders);
 	};
 
-	int result = fetchContent(GetUpdateChannel());
-	bool updateDataValid = true;
+	// GTMP ships a verified native runtime with the launcher. Runtime update
+	// checks must not contact the upstream Cfx/FiveM updater or download GTA
+	// files: the user's own legal GTA installation is the only game source.
+	// Keep the local install path and packaged runtime authoritative.
+	int result = 0;
+	bool updateDataValid = false;
 
 	if (result != 0)
 	{

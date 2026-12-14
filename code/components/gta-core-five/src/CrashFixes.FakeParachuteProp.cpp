@@ -303,29 +303,50 @@ static HookFunction hookFunction([]
 		});
 	}
 	
-	g_CTaskParachuteObject_UpdateFSM = hook::trampoline(hook::get_pattern<void>("48 83 EC ? 85 D2 0F 88 ? ? ? ? 75 ? 45 85 C0 75 ? 48 8B 41"), &CTaskParachuteObject_UpdateFSM);
-	taskEntityOffset = *hook::get_pattern<uint8_t>("48 8B 79 ? 48 8B F1 48 85 FF 74 ? 0F BE 41", 3);
-	dynamicEntityComponentOffset = *hook::get_pattern<uint8_t>("48 8B 43 ? 48 85 C0 74 ? 48 8B 78 ? 48 8B CF E8 ? ? ? ? 48 8B D5", 3);
-	animDirectorOffset = *hook::get_pattern<uint8_t>("48 8B 78 ? 48 8B CF E8 ? ? ? ? 48 8B D5", 3);
+	auto parachuteUpdateFsmPattern = hook::pattern("48 83 EC ? 85 D2 0F 88 ? ? ? ? 75 ? 45 85 C0 75 ? 48 8B 41");
+	auto taskEntityOffsetPattern = hook::pattern("48 8B 79 ? 48 8B F1 48 85 FF 74 ? 0F BE 41");
+	auto dynamicEntityComponentOffsetPattern = hook::pattern("48 8B 43 ? 48 85 C0 74 ? 48 8B 78 ? 48 8B CF E8 ? ? ? ? 48 8B D5");
+	auto animDirectorOffsetPattern = hook::pattern("48 8B 78 ? 48 8B CF E8 ? ? ? ? 48 8B D5");
+
+	if (parachuteUpdateFsmPattern.size() != 1 || taskEntityOffsetPattern.size() != 1 || dynamicEntityComponentOffsetPattern.size() != 1 || animDirectorOffsetPattern.size() != 1)
+	{
+		trace("Skipping parachute FSM/offset hooks: one or more signatures are absent or ambiguous\n");
+		return;
+	}
+
+	g_CTaskParachuteObject_UpdateFSM = hook::trampoline(parachuteUpdateFsmPattern.count(1).get(0).get<void>(), &CTaskParachuteObject_UpdateFSM);
+	taskEntityOffset = *taskEntityOffsetPattern.count(1).get(0).get<uint8_t>(3);
+	dynamicEntityComponentOffset = *dynamicEntityComponentOffsetPattern.count(1).get(0).get<uint8_t>(3);
+	animDirectorOffset = *animDirectorOffsetPattern.count(1).get(0).get<uint8_t>(3);
 
 	if (xbr::IsGameBuildOrGreater<3407>())
 	{
 		return;
 	}
 
-	g_CTaskParachute_SetParachuteTintIndex = hook::trampoline(hook::get_pattern<void>("48 89 5C 24 ? 57 48 83 EC ? 48 8B 81 ? ? ? ? 48 8B D9 48 85 C0 74 ? 48 8B 40"), &CTaskParachute_SetParachuteTintIndex);
+	auto parachuteTintPattern = hook::pattern("48 89 5C 24 ? 57 48 83 EC ? 48 8B 81 ? ? ? ? 48 8B D9 48 85 C0 74 ? 48 8B 40");
+	auto parachuteObjectOffsetPattern = hook::pattern("48 8B 81 ? ? ? ? 48 8B D9 48 85 C0 74 ? 48 8B 40 ? 48 8B 78");
+	auto drawHandlerOffsetPattern = hook::pattern("48 8B 40 ? 48 8B 78");
+	auto taskTakeOffPedVariationPropOffsetPattern = hook::pattern("48 8B 81 ? ? ? ? 33 C9 48 85 C0 74 ? 48 8B 40 ? 48 85 C0");
+	auto takeOffUpdateFsmPattern = hook::pattern("48 83 EC ? 4C 8B C9 85 D2 78 ? B8");
+	auto takeOffAttachPropPattern = hook::pattern("48 89 5C 24 ? 57 48 83 EC ? 0F 29 74 24 ? 48 8B D9 E8 ? ? ? ? 84 C0");
+	auto sanitizeParachuteEntityPattern = hook::pattern("E8 ? ? ? ? 8A 46 ? 45 33 C9");
 
-	parachuteObjectOffset = *hook::get_pattern<uint32_t>("48 8B 81 ? ? ? ? 48 8B D9 48 85 C0 74 ? 48 8B 40 ? 48 8B 78", 3);
-	drawHandlerOffset = *hook::get_pattern<uint8_t>("48 8B 40 ? 48 8B 78", 3);
+	if (parachuteTintPattern.size() != 1) { trace("Skipping legacy parachute fixes: tint signature absent or ambiguous\n"); return; }
+	if (parachuteObjectOffsetPattern.size() != 1) { trace("Skipping legacy parachute fixes: parachute object offset signature absent or ambiguous\n"); return; }
+	if (drawHandlerOffsetPattern.size() != 1) { trace("Skipping legacy parachute fixes: draw handler signature absent or ambiguous\n"); return; }
+	if (taskTakeOffPedVariationPropOffsetPattern.size() != 1) { trace("Skipping legacy parachute fixes: takeoff prop offset signature absent or ambiguous\n"); return; }
+	if (takeOffUpdateFsmPattern.size() != 1) { trace("Skipping legacy parachute fixes: takeoff FSM signature absent or ambiguous\n"); return; }
+	if (takeOffAttachPropPattern.size() != 1) { trace("Skipping legacy parachute fixes: attach prop signature absent or ambiguous\n"); return; }
+	if (sanitizeParachuteEntityPattern.size() != 1) { trace("Skipping legacy parachute fixes: sanitize signature absent or ambiguous\n"); return; }
 
-	taskTakeOffPedVariationPropOffset = *hook::get_pattern<uint32_t>("48 8B 81 ? ? ? ? 33 C9 48 85 C0 74 ? 48 8B 40 ? 48 85 C0", 3);
-
-	g_CTaskTakeOffPedVariation_UpdateFSM = hook::trampoline(hook::get_pattern<void>("48 83 EC ? 4C 8B C9 85 D2 78 ? B8"), &CTaskTakeOffPedVariation_UpdateFSM);
-	g_CTaskTakeOffPedVariation_AttachProp = hook::trampoline(hook::get_pattern<void>("48 89 5C 24 ? 57 48 83 EC ? 0F 29 74 24 ? 48 8B D9 E8 ? ? ? ? 84 C0"), &CTaskTakeOffPedVariation_AttachProp);
+	g_CTaskParachute_SetParachuteTintIndex = hook::trampoline(parachuteTintPattern.count(1).get(0).get<void>(), &CTaskParachute_SetParachuteTintIndex);
+	parachuteObjectOffset = *parachuteObjectOffsetPattern.count(1).get(0).get<uint32_t>(3);
+	drawHandlerOffset = *drawHandlerOffsetPattern.count(1).get(0).get<uint8_t>(3);
+	taskTakeOffPedVariationPropOffset = *taskTakeOffPedVariationPropOffsetPattern.count(1).get(0).get<uint32_t>(3);
+	g_CTaskTakeOffPedVariation_UpdateFSM = hook::trampoline(takeOffUpdateFsmPattern.count(1).get(0).get<void>(), &CTaskTakeOffPedVariation_UpdateFSM);
+	g_CTaskTakeOffPedVariation_AttachProp = hook::trampoline(takeOffAttachPropPattern.count(1).get(0).get<void>(), &CTaskTakeOffPedVariation_AttachProp);
 
 	// Sanitize the parachute object's model when it's replicated to a client.
-	{
-		auto location = hook::get_pattern("E8 ? ? ? ? 8A 46 ? 45 33 C9");
-		hook::call(location, SanitizeParachuteNetEntity);
-	}
+	hook::call(sanitizeParachuteEntityPattern.count(1).get(0).get<void>(), SanitizeParachuteNetEntity);
 });

@@ -42,7 +42,14 @@ static HookFunction hookFunction([]
 		return;
 	}
 
-	orig_CPedVariationStream__ApplyStreamPedFiles = hook::trampoline(hook::get_call(hook::get_pattern("4C 8B C3 48 8B D6 E8 ? ? ? ? 48 8B D7", 6)), &CPedVariationStream__ApplyStreamPedFiles);
+	auto applyStreamPedFilesPattern = hook::pattern("4C 8B C3 48 8B D6 E8 ? ? ? ? 48 8B D7");
+	auto clothControllerPattern = hook::pattern("40 88 B8 ? ? ? ? 4A 89 BC E6");
+	if (applyStreamPedFilesPattern.size() != 1 || clothControllerPattern.size() != 1)
+	{
+		trace("Skipping legacy CPed cloth-controller fix: signatures are absent or ambiguous\n");
+		return;
+	}
 
-	off_CPed__m_CClothController = *(uint32_t*)hook::get_pattern<char>("40 88 B8 ? ? ? ? 4A 89 BC E6", 11);
+	orig_CPedVariationStream__ApplyStreamPedFiles = hook::trampoline(hook::get_call(applyStreamPedFilesPattern.count(1).get(0).get<void>(6)), &CPedVariationStream__ApplyStreamPedFiles);
+	off_CPed__m_CClothController = *(uint32_t*)clothControllerPattern.count(1).get(0).get<char>(11);
 });

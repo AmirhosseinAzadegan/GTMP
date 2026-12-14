@@ -44,9 +44,13 @@ static HookFunction hookFunction([]()
 	// pausemenu triggers
 	{
 		char* location;
-		if (xbr::IsGameBuildOrGreater<3407>())
+		auto newerBuildPattern = hook::pattern("48 8D 8D ? ? ? ? BE ? ? ? ? 89 B5");
+		// The retail executable can be newer than the cross-build selected by the client.
+		// Prefer its verified 3407+ signature when it uniquely matches, while retaining
+		// the existing build-based fallback for older executables.
+		if (newerBuildPattern.size() == 1 || xbr::IsGameBuildOrGreater<3407>())
 		{
-			location = hook::pattern("48 8D 8D ? ? ? ? BE ? ? ? ? 89 B5").count(1).get(0).get<char>(-5);
+			location = newerBuildPattern.count(1).get(0).get<char>(-5);
 		}
 		else if (xbr::IsGameBuildOrGreater<2802>())
 		{

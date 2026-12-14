@@ -1,3 +1,6 @@
 out/
 *.json
 node.exe
+
+# keep native-doc-gen package metadata
+!package.json

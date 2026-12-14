@@ -1801,7 +1801,22 @@ static HookFunction hookFunctionModifySyncTrees([]()
 {
 	// Change to "mov r8d, ebx; nop;" (44 8B C3 90). ebx value is 87
 	// Change inventory node flags from MIGRATE_NODE to UPDATE_CREATE_NODE.
-	hook::put<uint32_t>(xbr::IsGameBuildOrGreater<3407>() ? hook::get_pattern("45 8D 47 ? 49 8D 96 ? ? ? ? 45 33 C9") : hook::get_pattern("44 8D 46 ? 45 33 C9 49 8B D4"), 0x90C38B44);
+	auto retailSyncTreePattern = hook::pattern("45 8D 47 ? 49 8D 96 ? ? ? ? 45 33 C9");
+	auto legacySyncTreePattern = hook::pattern("44 8D 46 ? 45 33 C9 49 8B D4");
+
+	if (retailSyncTreePattern.size() == 1)
+	{
+		hook::put<uint32_t>(retailSyncTreePattern.count(1).get(0).get<void>(), 0x90C38B44);
+	}
+	else if (retailSyncTreePattern.size() == 0 && legacySyncTreePattern.size() == 1)
+	{
+		hook::put<uint32_t>(legacySyncTreePattern.count(1).get(0).get<void>(), 0x90C38B44);
+	}
+	else
+	{
+		trace("Skipping sync-tree inventory flag patch: retail/legacy signature counts are %d/%d\n",
+			static_cast<int>(retailSyncTreePattern.size()), static_cast<int>(legacySyncTreePattern.size()));
+	}
 });
 #endif
 

@@ -43,6 +43,6 @@ project 'CfxPostbuild'
 			)
 		}
 		
-		buildoutputs { 'tools/build/dummy_dont_generate.txt' }
+		buildoutputs { 'tools/build/postbuild.stamp' }
 
 group ''
