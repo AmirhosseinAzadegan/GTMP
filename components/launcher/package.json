@@ -1,0 +1,79 @@
+{
+  "name": "gtmp-launcher",
+  "productName": "GTMP",
+  "version": "3.0.10",
+  "description": "GT (GTMP) - GTA V Multiplayer Launcher | Black-Gold-Blue Edition",
+  "author": "GT Team",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "vite",
+    "dev:electron": "electron .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build:main": "tsc -p tsconfig.electron.json",
+    "build:app": "vite build",
+    "build": "npm run typecheck && npm run build:main && npm run build:app && electron-builder",
+    "validate:native": "node scripts/validate-native-client.cjs",
+    "build:win": "npm run typecheck && npm run build:main && npm run build:app && npm run validate:native && electron-builder --win --x64 && node scripts/write-integrity.cjs",
+    "build:linux": "npm run typecheck && npm run build:main && npm run build:app && electron-builder --linux",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
+    "start": "electron ."
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.525.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.2",
+    "zustand": "^4.5.4"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "autoprefixer": "^10.4.19",
+    "concurrently": "^8.2.2",
+    "electron": "43.4.1",
+    "electron-builder": "^26.15.3",
+    "postcss": "^8.4.38",
+    "tailwindcss": "^3.4.6",
+    "typescript": "^5.5.3",
+    "vite": "^8.2.2",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.gt.launcher",
+    "productName": "GTMP",
+    "copyright": "Copyright © 2026 GT — GTMP",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "artifactName": "GTMP-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "warningsAsErrors": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "GT"
+    },
+    "extraResources": [
+      {
+        "from": "resources/native-client",
+        "to": "native-client"
+      }
+    ]
+  }
+}

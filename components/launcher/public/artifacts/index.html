@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GTMP Artifacts — آرتیفکت مستقل</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#05070E;color:#E6E8EE;font-family:Vazirmatn,system-ui,sans-serif}
+a{color:#FFD86B;text-decoration:none}
+header{background:#070A12;border-bottom:1px solid rgba(212,175,55,.15);padding:14px 18px;display:flex;align-items:center;gap:14px;position:sticky;top:0}
+.logo{width:36px;height:36px;background:#000;border:1px solid rgba(212,175,55,.2);border-radius:8px;display:grid;place-items:center;font-weight:900;color:#D4AF37}
+.badge{font-size:11px;background:linear-gradient(90deg,#D4AF37,#FFD86B);color:#000;padding:4px 8px;border-radius:999px;font-weight:800}
+.wrap{max-width:980px;margin:0 auto;padding:24px 18px}
+.card{background:linear-gradient(180deg,rgba(17,22,42,.9),rgba(10,14,30,.9));border:1px solid rgba(212,175,55,.12);border-radius:16px;padding:16px;margin-top:16px}
+.btn{padding:7px 12px;border-radius:8px;background:linear-gradient(90deg,#D4AF37,#FFD86B);color:#000;font-weight:800;font-size:12px;display:inline-block}
+.small{font-size:11px;color:#9AA0B2}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+th{color:#9AA0B2;text-align:right;border-bottom:1px solid rgba(255,255,255,.08);padding:8px}
+td{border-bottom:1px solid rgba(255,255,255,.06);padding:10px 8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">GT</div>
+  <div><div style="font-weight:900">GTMP <span style="color:#FFD86B">ARTIFACTS</span></div><div class="small">مستقل — cdn.gtmp.ir — <a href="https://amirazadegan.ir">امیرحسین آزادگان</a></div></div>
+  <span class="badge">INDEPENDENT</span>
+</header>
+<div class="wrap">
+  <h3 style="margin:10px 0 4px">آرتیفکت کاملاً مستقل GTMP</h3>
+  <p class="small" style="line-height:22px">همه‌چیز روی زیرساخت خودت. این صفحه دیگه به FXServer/runtime.fivem.net لینک نمی‌ده — باینری <b>StarkServer</b> مستقیم از <code>cdn.gtmp.ir/artifacts/gtmp/...</code> دانلود می‌شه.</p>
+
+  <div class="card">
+    <div style="font-weight:800">GTMP Server — build_server_windows / master</div>
+    <div class="small">کانال مستقل GTMP — بیلد توسط GitHub Actions روی تگ v*</div>
+    <table>
+      <thead><tr><th>نسخه</th><th>تاریخ</th><th>توضیح</th><th>دانلود</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div style="font-weight:800">نصب — مستقل</div>
+    <ol style="font-size:13px;line-height:26px;color:#C9CEDC">
+      <li>آخرین <code>fx.tar.xz</code> رو از همین جدول دانلود کن و بریز توی <code>C:\starkserver</code> و اکسترکت کن (حاوی <code>StarkServer.exe</code>)</li>
+      <li><code>resources/[stark]/starkguard</code> رو کپی کن داخل <code>resources</code></li>
+      <li>در <code>server.cfg</code>:
+        <pre style="background:#070A12;border:1px solid rgba(255,255,255,.08);padding:10px;border-radius:10px">set stark_master "https://master.gtmp.ir"
+sv_master "https://master.gtmp.ir"
+ensure starkguard</pre>
+        اجرا: <code>StarkServer.exe +exec server.cfg</code>
+      </li>
+    </ol>
+  </div>
+
+  <p class="small" style="text-align:center;margin-top:18px">© 2026 GTMP — GT • Independent • amirazadegan.ir</p>
+</div>
+<script>
+const CDN="https://cdn.gtmp.ir/artifacts/gtmp";
+const rows=[
+  {ver:"7300 — latest", date:"2026-08-19", note:"GTMP Independent • StarkGuard + TXD 12k", href:`${CDN}/build_server_windows/master/7300/fx.tar.xz`},
+  {ver:"7295", date:"2026-08-14", note:"Stable", href:`${CDN}/build_server_windows/master/7295/fx.tar.xz`},
+];
+document.getElementById('rows').innerHTML=rows.map(r=>`<tr><td><b>${r.ver}</b></td><td>${r.date}</td><td>${r.note}</td><td><a class="btn" href="${r.href}">دانلود</a></td></tr>`).join('');
+</script>
+</body>
+</html>

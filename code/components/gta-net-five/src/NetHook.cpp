@@ -299,11 +299,23 @@ void MigrateSessionCopy(char* target, char* source)
 
 static hook::cdecl_stub<bool()> isNetworkHost([] ()
 {
-	if (xbr::IsGameBuildOrGreater<3407>())
+	// Select the signature from the executable itself; the cross-build may differ.
+	auto modernIsNetworkHostPattern = hook::pattern("E8 ? ? ? ? 84 C0 74 ? 44 38 3B 74");
+	auto legacyIsNetworkHostPattern = hook::pattern("48 8D 59 30 BE ? ? ? ? 48 8B CB E8 ? ? ? ? 48 81 C3");
+
+	if (modernIsNetworkHostPattern.size() == 1)
 	{
-		return hook::get_call(hook::get_pattern("E8 ? ? ? ? 84 C0 74 ? 44 38 3B 74"));
+		return hook::get_call(modernIsNetworkHostPattern.count(1).get(0).get<void>());
 	}
-	return hook::get_call(hook::pattern("48 8D 59 30 BE ? ? ? ? 48 8B CB E8 ? ? ? ? 48 81 C3").count(1).get(0).get<void>(0x33));
+	if (modernIsNetworkHostPattern.size() == 0 && legacyIsNetworkHostPattern.size() == 1)
+	{
+		return hook::get_call(legacyIsNetworkHostPattern.count(1).get(0).get<void>(0x33));
+	}
+
+	trace("Skipping isNetworkHost binding: modern/legacy signature counts are %d/%d\n",
+		static_cast<int>(modernIsNetworkHostPattern.size()), static_cast<int>(legacyIsNetworkHostPattern.size()));
+	FatalError("Unsupported GTA executable: isNetworkHost signature is absent or ambiguous.");
+	return nullptr;
 });
 
 static bool* didPresenceStuff;
@@ -320,16 +332,32 @@ static hook::cdecl_stub<void()> doPresenceStuff([] ()
 
 static hook::cdecl_stub<void(void*, /*ScSessionAddr**/ void*, int64_t, int, void*, int)> joinGame([] ()
 {
-	if (xbr::IsGameBuildOrGreater<3407>())
+	// Retail GTA executables can be newer than the selected cross-build.
+	// Detect the join-game implementation by the signatures present in the binary.
 	{
-		return hook::get_call(hook::get_pattern("4C 89 74 24 ? E8 ? ? ? ? EB ? 32 C0", 5));
-	}
-	else if (xbr::IsGameBuildOrGreater<2699>())
-	{
-		return hook::pattern("BF 01 00 00 00 45 8B F1 45 8B F8 4C 8B E2").count(1).get(0).get<void>(-0x26);
-	}
+		auto modernJoinGamePattern = hook::pattern("4C 89 74 24 ? E8 ? ? ? ? EB ? 32 C0");
+		auto joinGame2699Pattern = hook::pattern("BF 01 00 00 00 45 8B F1 45 8B F8 4C 8B E2");
+		auto legacyJoinGamePattern = hook::pattern("F6 81 ? ? 00 00 01 45 8B F1 45 8B ? 4C 8B");
 
-	return hook::pattern("F6 81 ? ? 00 00 01 45 8B F1 45 8B ? 4C 8B").count(1).get(0).get<void>(-0x24);
+		if (modernJoinGamePattern.size() == 1)
+		{
+			return hook::get_call(modernJoinGamePattern.count(1).get(0).get<void>(5));
+		}
+		else if (modernJoinGamePattern.size() == 0 && joinGame2699Pattern.size() == 1)
+		{
+			return joinGame2699Pattern.count(1).get(0).get<void>(-0x26);
+		}
+		else if (modernJoinGamePattern.size() == 0 && joinGame2699Pattern.size() == 0 && legacyJoinGamePattern.size() == 1)
+		{
+			return legacyJoinGamePattern.count(1).get(0).get<void>(-0x24);
+		}
+		else
+		{
+			trace("Skipping join-game binding: modern/2699/legacy signature counts are %d/%d/%d\n",
+				static_cast<int>(modernJoinGamePattern.size()), static_cast<int>(joinGame2699Pattern.size()), static_cast<int>(legacyJoinGamePattern.size()));
+			return static_cast<void*>(nullptr);
+		}
+	}
 });
 
 static hook::cdecl_stub<void(int, int, int)> hostGame([] () -> void*
@@ -399,6 +427,25 @@ static hook::cdecl_stub<bool()> isSessionStarted([] ()
 static void* g_NetworkBail = nullptr;
 using networkBail_2372 = void((*)(void*, bool));
 using networkBail_1604 = void((*)(int, int, int, int, bool));
+
+static void InvokeNetworkBail()
+{
+	if (!g_NetworkBail)
+	{
+		trace("Skipping network-bail call because no unique signature was found.\n");
+		return;
+	}
+
+	if (xbr::IsGameBuildOrGreater<2372>())
+	{
+		int32_t args[5] = { 7, -1, -1, -1, -1 };
+		((networkBail_2372)g_NetworkBail)(&args, true);
+	}
+	else
+	{
+		((networkBail_1604)g_NetworkBail)(7, -1, -1, -1, true);
+	}
+}
 
 static bool(*_isScWaitingForInit)();
 
@@ -714,29 +761,13 @@ struct
 		{
 			cgi->ClearVariable("networkInited");
 
-			if (xbr::IsGameBuildOrGreater<2372>())
-			{
-				int32_t args[5] = { 7, -1, -1, -1, -1 };
-				((networkBail_2372)g_NetworkBail)(&args, true);
-			}
-			else
-			{
-				((networkBail_1604)g_NetworkBail)(7, -1, -1, -1, true);
-			}
+			InvokeNetworkBail();
 
 			state = HS_DISCONNECTING;
 		}
 		else if (state == HS_FORCE_DISCONNECT)
 		{
-			if (xbr::IsGameBuildOrGreater<2372>())
-			{
-				int32_t args[5] = { 7, -1, -1, -1, -1 };
-				((networkBail_2372)g_NetworkBail)(&args, true);
-			}
-			else
-			{
-				((networkBail_1604)g_NetworkBail)(7, -1, -1, -1, true);
-			}
+			InvokeNetworkBail();
 
 			state = HS_DISCONNECTING_FINAL;
 		}
@@ -1669,13 +1700,26 @@ static HookFunction hookFunction([] ()
 	g_onlineAddress = (OnlineAddress*)(onlineAddressFunc + *(int32_t*)onlineAddressFunc + 4);
 
 	{
-		if (xbr::IsGameBuildOrGreater<3407>())
+		// GTA retail executables can be newer than the selected cross-build. Detect
+		// the network-bail implementation by signature instead of only the cross-build ID.
+		if (xbr::IsGameBuildOrGreater<3258>())
 		{
-			g_NetworkBail = hook::get_pattern("48 83 EC ? 80 3D ? ? ? ? ? C6 05 ? ? ? ? ? 0F 84", 0);
-		}
-		else if (xbr::IsGameBuildOrGreater<3258>())
-		{
-			g_NetworkBail = hook::get_pattern("40 55 48 8B EC 48 83 EC ? 80 3D ? ? ? ? ? C6 05", 0);
+			auto modernNetworkBailPattern = hook::pattern("48 83 EC ? 80 3D ? ? ? ? ? C6 05 ? ? ? ? ? 0F 84");
+			auto build3258NetworkBailPattern = hook::pattern("40 55 48 8B EC 48 83 EC ? 80 3D ? ? ? ? ? C6 05");
+
+			if (modernNetworkBailPattern.size() == 1)
+			{
+				g_NetworkBail = modernNetworkBailPattern.count(1).get(0).get<void>();
+			}
+			else if (modernNetworkBailPattern.size() == 0 && build3258NetworkBailPattern.size() == 1)
+			{
+				g_NetworkBail = build3258NetworkBailPattern.count(1).get(0).get<void>();
+			}
+			else
+			{
+				trace("Skipping network-bail binding: modern/build-3258 signature counts are %d/%d\n",
+					static_cast<int>(modernNetworkBailPattern.size()), static_cast<int>(build3258NetworkBailPattern.size()));
+			}
 		}
 		else if (xbr::IsGameBuildOrGreater<2944>())
 		{
@@ -1977,13 +2021,25 @@ static HookFunction hookFunction([] ()
 
 	// always return 'true' from netObjectMgr duplicate script object ID checks
 	// (this function deletes network objects considered as duplicate)
-	if (xbr::IsGameBuildOrGreater<3407>())
+	// Retail GTA executables may be newer than the selected cross-build.
+	// Select the duplicate-script-object check hook by the signature present in the binary.
 	{
-		hook::jump(hook::get_call(hook::get_pattern("48 8B D5 E8 ? ? ? ? 84 C0 0F 84 ? ? ? ? B0", 3)), ReturnTrue);
-	}
-	else
-	{
-		hook::jump(hook::get_pattern("49 8B 0C 24 0F B6 51", -0x69), ReturnTrue);
+		auto modernNetworkObjectCheckPattern = hook::pattern("48 8B D5 E8 ? ? ? ? 84 C0 0F 84 ? ? ? ? B0");
+		auto legacyNetworkObjectCheckPattern = hook::pattern("49 8B 0C 24 0F B6 51");
+
+		if (modernNetworkObjectCheckPattern.size() == 1)
+		{
+			hook::jump(hook::get_call(modernNetworkObjectCheckPattern.count(1).get(0).get<void>(3)), ReturnTrue);
+		}
+		else if (modernNetworkObjectCheckPattern.size() == 0 && legacyNetworkObjectCheckPattern.size() == 1)
+		{
+			hook::jump(legacyNetworkObjectCheckPattern.count(1).get(0).get<void>(-0x69), ReturnTrue);
+		}
+		else
+		{
+			trace("Skipping duplicate-script-object check hook: modern/legacy signature counts are %d/%d\n",
+				static_cast<int>(modernNetworkObjectCheckPattern.size()), static_cast<int>(legacyNetworkObjectCheckPattern.size()));
+		}
 	}
 
 	// 1365 requirement: wait for SC to have inited before loading vehicle metadata

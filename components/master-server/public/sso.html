@@ -1,0 +1,49 @@
+<!doctype html>
+<html dir="rtl" lang="fa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ورود GTMP — اکانت یکپارچه</title>
+<style>
+body{margin:0;background:#05070E;color:#E6E8EE;font-family:Vazirmatn,Tahoma,system-ui;padding:24px}
+.card{max-width:420px;margin:40px auto;background:#11162A;border:1px solid rgba(212,175,55,.15);border-radius:16px;padding:20px}
+input,button{width:100%;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:#0B0F1E;color:#fff;margin-top:8px;box-sizing:border-box}
+button{background:linear-gradient(90deg,#D4AF37,#FFD86B);color:#000;font-weight:800;cursor:pointer}
+.err{color:#F87171;font-size:12px;margin-top:8px}.small{color:#9AA0B2;font-size:12px}
+</style>
+</head>
+<body>
+<div class="card">
+  <h2 style="color:#FFD86B;margin:0 0 8px">ورود یکپارچه GTMP</h2>
+  <p class="small">لانچر، فروم، کی‌مستر — یک شماره، یک اکانت.</p>
+  <input id="name" placeholder="نام (ثبت‌نام)">
+  <input id="mobile" placeholder="09xxxxxxxxx" dir="ltr" maxlength="11">
+  <button type="button" id="b1">ارسال کد</button>
+  <input id="code" placeholder="کد ۶ رقمی" dir="ltr" maxlength="6" style="display:none">
+  <button type="button" id="b2" style="display:none">ورود</button>
+  <div class="err" id="err"></div>
+</div>
+<script>
+const next = new URLSearchParams(location.search).get('next') || ''
+function go(){
+  if(next){ try{ const u=new URL(next, location.origin); if(u.protocol==='https:'||u.protocol==='http:'){ u.searchParams.set('token', localStorage.getItem('stark_token')||''); location.href=u.toString(); return } }catch{} }
+  location.href='https://forum.gtmp.ir'
+}
+document.getElementById('b1').onclick=async()=>{
+  const mobile=document.getElementById('mobile').value.trim(), name=document.getElementById('name').value.trim()
+  const r=await fetch('/api/auth/request-otp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mobile,name,mode:name?'register':'login'})})
+  const j=await r.json(); if(!r.ok){ document.getElementById('err').textContent=j.error||'خطا'; return }
+  document.getElementById('code').style.display='block'; document.getElementById('b2').style.display='block'
+  if(j.debugCode) document.getElementById('err').textContent='کد توسعه: '+j.debugCode
+}
+document.getElementById('b2').onclick=async()=>{
+  const mobile=document.getElementById('mobile').value.trim(), name=document.getElementById('name').value.trim(), code=document.getElementById('code').value.trim()
+  const r=await fetch('/api/auth/verify-otp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mobile,code,name})})
+  const j=await r.json(); if(!r.ok){ document.getElementById('err').textContent=j.error||'کد اشتباه'; return }
+  localStorage.setItem('stark_token', j.token)
+  document.cookie='stark_token='+encodeURIComponent(j.token)+';path=/;max-age=2592000;SameSite=Lax'
+  go()
+}
+</script>
+</body>
+</html>

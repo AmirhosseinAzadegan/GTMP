@@ -55,9 +55,12 @@ void* CTaskAmbientClipsCtor(void* memAllocated, uintptr_t unk1, CConditionalAnim
 
 static HookFunction hookFunction([]
 {
-	if (xbr::IsGameBuildOrGreater<3407>())
+	auto createCloneFsmAllocRetailPattern = hook::pattern("48 8B 0D ? ? ? ? BA ? ? ? ? 41 B8 ? ? ? ? E8 ? ? ? ? 48 8B C8 48 85 C0 75 ? B9 ? ? ? ? E8 ? ? ? ? EB ? 8A 45 ? 44 8B 4D ? 8B 55");
+	auto createCloneFsmAllocLegacyPattern = hook::pattern("48 8B 0D ? ? ? ? BA ? ? ? ? 41 B8 ? ? ? ? E8 ? ? ? ? 48 85 C0 75 ? B9 ? ? ? ? E8 ? ? ? ? EB ? 44 8B 4D");
+
+	if (createCloneFsmAllocRetailPattern.size() == 1)
 	{
-		auto createCloneFsmAlloc = hook::get_pattern<uint8_t>("48 8B 0D ? ? ? ? BA ? ? ? ? 41 B8 ? ? ? ? E8 ? ? ? ? 48 8B C8 48 85 C0 75 ? B9 ? ? ? ? E8 ? ? ? ? EB ? 8A 45 ? 44 8B 4D ? 8B 55");
+		auto createCloneFsmAlloc = createCloneFsmAllocRetailPattern.count(1).get(0).get<uint8_t>();
 
 		allocator = *(int32_t*)(createCloneFsmAlloc + 3) + createCloneFsmAlloc + 7;
 		allocationSize = *(int32_t*)(createCloneFsmAlloc + 8);
@@ -72,9 +75,9 @@ static HookFunction hookFunction([]
 		g_CTaskAmbientClipsCtor = (decltype(g_CTaskAmbientClipsCtor))hook::get_call(createCloneFsmAlloc + 65);
 		hook::call(createCloneFsmAlloc + 65, &CTaskAmbientClipsCtor);
 	}
-	else
+	else if (createCloneFsmAllocRetailPattern.size() == 0 && createCloneFsmAllocLegacyPattern.size() == 1)
 	{
-		auto createCloneFsmAlloc = hook::get_pattern<uint8_t>("48 8B 0D ? ? ? ? BA ? ? ? ? 41 B8 ? ? ? ? E8 ? ? ? ? 48 85 C0 75 ? B9 ? ? ? ? E8 ? ? ? ? EB ? 44 8B 4D");
+		auto createCloneFsmAlloc = createCloneFsmAllocLegacyPattern.count(1).get(0).get<uint8_t>();
 
 		allocator = *(int32_t*)(createCloneFsmAlloc + 3) + createCloneFsmAlloc + 7;
 		allocationSize = *(int32_t*)(createCloneFsmAlloc + 8);
@@ -88,5 +91,9 @@ static HookFunction hookFunction([]
 		// Proxying constructor call and doing allocation right before ctor if allocation needed
 		g_CTaskAmbientClipsCtor = (decltype(g_CTaskAmbientClipsCtor))hook::get_call(createCloneFsmAlloc + 58);
 		hook::call(createCloneFsmAlloc + 58, &CTaskAmbientClipsCtor);
+	}
+	else
+	{
+		trace("Skipping ambient animation conditional fix: retail/legacy signatures are absent or ambiguous\n");
 	}
 });

@@ -9,7 +9,9 @@
 
 #include "Hooking.h"
 
+#include <Utils.h>
 #include <cassert>
+#include <string>
 #include <vector>
 
 #pragma warning(push)
@@ -81,6 +83,40 @@ namespace hook
 
 		void EnsureMatches(uint32_t maxCount);
 
+		void TraceCountMismatch(uint32_t expected) const
+		{
+			if (m_matches.size() == expected)
+			{
+				return;
+			}
+
+			static constexpr char hexDigits[] = "0123456789ABCDEF";
+			std::string signature;
+			signature.reserve(m_bytes.size() * 3);
+			for (size_t i = 0; i < m_bytes.size(); ++i)
+			{
+				if (i != 0)
+				{
+					signature.push_back(' ');
+				}
+
+				if (m_mask[i] == '?')
+				{
+					signature += "??";
+				}
+				else
+				{
+					auto byte = static_cast<uint8_t>(m_bytes[i]);
+					signature.push_back(hexDigits[byte >> 4]);
+					signature.push_back(hexDigits[byte & 0x0F]);
+				}
+			}
+
+			TraceReal("Hooking", "pattern::count", __FILE__, __LINE__,
+				"Pattern count mismatch: expected=%u actual=%llu signature=%s",
+				expected, static_cast<unsigned long long>(m_matches.size()), signature.c_str());
+		}
+
 		inline pattern_match _get_internal(size_t index) const
 		{
 			return m_matches[index];
@@ -109,6 +145,7 @@ namespace hook
 		inline pattern& count(uint32_t expected) &
 		{
 			EnsureMatches(expected);
+			TraceCountMismatch(expected);
 			assert(m_matches.size() == expected);
 			return *this;
 		}
@@ -129,6 +166,7 @@ namespace hook
 		inline pattern&& count(uint32_t expected) &&
 		{
 			EnsureMatches(expected);
+			TraceCountMismatch(expected);
 			assert(m_matches.size() == expected);
 			return std::move(*this);
 		}

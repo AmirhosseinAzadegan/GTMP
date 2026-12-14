@@ -165,7 +165,7 @@ struct GameCacheEntry
 
 		if (_strnicmp(filename, "launcher/", 9) == 0)
 		{
-			static auto mtlPath = ([]()
+			static auto mtlPath = ([]() -> std::wstring
 			{
 				wchar_t rootBuf[1024] = { 0 };
 				DWORD rootLength = sizeof(rootBuf);
@@ -173,8 +173,17 @@ struct GameCacheEntry
 				RegGetValue(HKEY_LOCAL_MACHINE,
 				L"SOFTWARE\\WOW6432Node\\Rockstar Games\\Launcher", L"InstallFolder",
 				RRF_RT_REG_SZ, nullptr, rootBuf, &rootLength);
-				
-				return std::wstring{ rootBuf };
+
+				// GTMP ships the verified ROS/launcher runtime next to the native
+				// client. A clean machine may not have Rockstar Launcher registry
+				// entries; returning an empty path produces "\\Launcher.exe" and
+				// Windows error 267 before GTA can start.
+				if (rootBuf[0] != L'\0')
+				{
+					return std::wstring{ rootBuf };
+				}
+
+				return MakeRelativeCitPath(L"launcher");
 			})();
 
 			return mtlPath + L"\\" + ToWide(&filename[9]);
@@ -2537,16 +2546,9 @@ std::map<std::string, std::string> UpdateGameCache()
 		}
 	}
 
-	// perform a game update
-	auto differences = CompareCacheDifferences();
-
-	if (!differences.empty())
-	{
-		if (!PerformUpdate(differences))
-		{
-			return {};
-		}
-	}
+	// GTMP offline mode deliberately does not compare/download patched GTA
+	// files from Cfx or any other runtime service. The user's legal local game
+	// installation remains the source of the game files.
 #endif
 
 	// get a list of cache files that should be mapped given an updated cache
@@ -2570,7 +2572,33 @@ std::map<std::string, std::string> UpdateGameCache()
 		{
 			retval.insert({ origFileName, ToNarrow(entry.GetCacheFileName()) });
 		}
+		else
+		{
+			// Fall back only to the existing file in the user-selected GTA path;
+			// never synthesize or download a replacement.
+			auto localFile = entry.GetLocalFileName();
+			if (GetFileAttributes(localFile.c_str()) != INVALID_FILE_ATTRIBUTES)
+			{
+				retval.insert({ origFileName, ToNarrow(localFile) });
+			}
+		}
 	}
+
+	// A newly released GTA build may not yet have a cross-build entry in the
+	// native fork. In offline mode that must not erase the executable path: the
+	// launcher can still start the user's existing GTA5.exe and let the native
+	// runtime report an actual compatibility failure if its build support is
+	// insufficient. Never invent cache metadata or a signature here.
+#if defined(GTA_FIVE)
+	if (retval.find("GTA5.exe") == retval.end())
+	{
+		auto localGameExecutable = MakeRelativeGamePath(L"GTA5.exe");
+		if (GetFileAttributes(localGameExecutable.c_str()) != INVALID_FILE_ATTRIBUTES)
+		{
+			retval.insert({ "GTA5.exe", ToNarrow(localGameExecutable) });
+		}
+	}
+#endif
 
 	return retval;
 }
