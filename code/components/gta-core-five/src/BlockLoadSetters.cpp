@@ -698,14 +698,20 @@ static HookFunction hookFunction([] ()
 	hook::call(hook::get_pattern("C8 89 05 ? ? ? ? E8 ? ? ? ? 89 05", 7), BlipAsIndex);
 
 	// don't load commandline.txt
-	if (xbr::IsGameBuildOrGreater<3323>())
+	auto modernCommandlinePattern = hook::pattern("48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 41 54 41 55 41 56 41 57 48 83 EC ? 45 33 ED 83 39");
+	auto legacyCommandlinePattern = hook::pattern("45 33 E4 83 39 02 4C 8B FA 45 8D 6C");
+	if (modernCommandlinePattern.size() == 1)
 	{
 		// force return 0 here, with xor eax, eax
-		hook::put<uint64_t>(hook::get_pattern("48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 41 54 41 55 41 56 41 57 48 83 EC ? 45 33 ED 83 39"), 0x90C3C031);
+		hook::put<uint64_t>(modernCommandlinePattern.count(1).get(0).get<void>(), 0x90C3C031);
+	}
+	else if (modernCommandlinePattern.size() == 0 && legacyCommandlinePattern.size() == 1)
+	{
+		hook::return_function(legacyCommandlinePattern.count(1).get(0).get<void>(-0x1C));
 	}
 	else
 	{
-		hook::return_function(hook::get_pattern("45 33 E4 83 39 02 4C 8B FA 45 8D 6C", -0x1C));
+		trace("Skipping commandline.txt compatibility patch: modern/legacy signatures are absent or ambiguous\n");
 	}
 
 	// sometimes this crashes
