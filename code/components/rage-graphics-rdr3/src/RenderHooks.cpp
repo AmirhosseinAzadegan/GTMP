@@ -347,7 +347,7 @@ static bool _filterResolutions(uint32_t width, uint32_t height, float refreshRat
 
 static HookFunction hookFunction([]()
 {
-	std::wstring fpath = MakeRelativeCitPath(L"CitizenFX.ini");
+	std::wstring fpath = MakeRelativeCitPath(CFX_CONFIG_FILENAME);
 	g_enableVulkanValidation = static_cast<bool>(GetPrivateProfileInt(L"Game", L"EnableVulkanValidation", 0, fpath.c_str()));
 
 	g_d3d12CreateBackBuffer = hook::trampoline(hook::get_pattern("48 89 5C 24 ? 57 48 83 EC ? 48 8B 01 48 8B F9 FF 90 ? ? ? ? 33 DB 39 1D"), _d3d12CreateBackBuffer);

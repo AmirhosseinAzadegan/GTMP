@@ -358,7 +358,7 @@ ipcMain.handle('launch:connect', async (_e, { ip, port, gtaPath, starkGuard }: {
   if(!artifact){
     return {
       success: false,
-      error: 'Native Client فورک پیدا نشد. خروجی واقعی کلاینت را در resources\\native-client قرار بده یا STARK_NATIVE_CLIENT_EXE را تنظیم کن؛ starkboot.exe دیگر مسیر پیش‌فرض نیست.'
+      error: 'Native Client معتبر GTMP پیدا نشد. پوشهٔ resources\\native-client باید GTMP.exe و gtmp-native-client.json با قرارداد هویت GTMP را داشته باشد؛ payload قدیمی FiveM پذیرفته نمی‌شود. برای مسیر توسعه، GTMP_NATIVE_CLIENT_EXE را به GTMP.exe داخل همان پوشهٔ دارای manifest اشاره بده (نام قدیمی STARK_NATIVE_CLIENT_EXE هم پذیرفته می‌شود).'
     }
   }
 
@@ -558,10 +558,14 @@ async function fetchServerGameBuild(host: string, port: number): Promise<number 
 }
 
 function writeNativeGameConfig(root: string, gtaPath: string, build: number) {
-  const ini = path.join(root, 'CitizenFX.ini')
+  const ini = path.join(root, 'GTMP.ini')
   const cleanPath = path.resolve(gtaPath).replace(/[\r\n]/g, '')
   let source = ''
-  try { source = fs.readFileSync(ini, 'utf8') } catch {}
+  try { source = fs.readFileSync(ini, 'utf8') }
+  catch {
+    // One-time compatibility import: keep old user settings, but write all new state as GTMP.ini.
+    try { source = fs.readFileSync(path.join(root, 'CitizenFX.ini'), 'utf8') } catch {}
+  }
 
   const lines = source ? source.split(/\r?\n/) : []
   const nativeBuild = String(build)
@@ -601,7 +605,7 @@ function writeNativeGameConfig(root: string, gtaPath: string, build: number) {
   }
 
   fs.writeFileSync(ini, lines.join('\r\n'), 'utf8')
-  if (!fs.existsSync(ini)) throw new Error('CitizenFX.ini was not written')
+  if (!fs.existsSync(ini)) throw new Error('GTMP.ini was not written')
 }
 function sendProg(pct: number, text: string) {
   mainWindow?.webContents.send('launcher:progress', { pct, text })

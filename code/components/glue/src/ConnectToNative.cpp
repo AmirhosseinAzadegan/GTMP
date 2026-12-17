@@ -95,7 +95,7 @@ static LONG WINAPI TerminateInstantly(LPEXCEPTION_POINTERS pointers)
 
 static void SaveBuildNumber(uint32_t build)
 {
-	std::wstring fpath = MakeRelativeCitPath(L"CitizenFX.ini");
+	std::wstring fpath = MakeRelativeCitPath(CFX_CONFIG_FILENAME);
 
 	if (GetFileAttributes(fpath.c_str()) != INVALID_FILE_ATTRIBUTES)
 	{
@@ -105,7 +105,7 @@ static void SaveBuildNumber(uint32_t build)
 
 static void SaveGameSettings(const std::wstring& poolIncreases, int defaultBuild)
 {
-	std::wstring fpath = MakeRelativeCitPath(L"CitizenFX.ini");
+	std::wstring fpath = MakeRelativeCitPath(CFX_CONFIG_FILENAME);
 
 	if (GetFileAttributes(fpath.c_str()) != INVALID_FILE_ATTRIBUTES)
 	{
@@ -116,7 +116,7 @@ static void SaveGameSettings(const std::wstring& poolIncreases, int defaultBuild
 
 static void SavePureLevel(int pureLevel)
 {
-	std::wstring fpath = MakeRelativeCitPath(L"CitizenFX.ini");
+	std::wstring fpath = MakeRelativeCitPath(CFX_CONFIG_FILENAME);
 
 	if (GetFileAttributes(fpath.c_str()) != INVALID_FILE_ATTRIBUTES)
 	{
@@ -891,7 +891,7 @@ static InitFunction initFunction([] ()
 
 	wchar_t resultPath[1024];
 
-	static std::wstring fpath = MakeRelativeCitPath(L"CitizenFX.ini");
+	static std::wstring fpath = MakeRelativeCitPath(CFX_CONFIG_FILENAME);
 	GetPrivateProfileString(L"Game", L"UpdateChannel", L"production", resultPath, std::size(resultPath), fpath.c_str());
 
 	curChannel = ToNarrow(resultPath);

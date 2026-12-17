@@ -125,7 +125,7 @@ static void Run(const boost::program_options::variables_map& map)
 {
 	if (map.count("filename") == 0)
 	{
-		printf("Usage:\n\n   fivem formats:fraglod *.yft...\n");
+		printf("Usage:\n\n   gtmp formats:fraglod *.yft...\n");
 		return;
 	}
 

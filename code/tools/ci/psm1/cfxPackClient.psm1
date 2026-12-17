@@ -52,14 +52,18 @@ function Invoke-PackClient {
     }
 
     # Adding build output
-    Copy-Item -Force $binRoot\*.dll                      $packRoot\
-    Copy-Item -Force $binRoot\*.com                      $packRoot\
-    Copy-Item -Force $binRoot\CitizenFX_SubProcess_*.bin $packRoot\
+    Copy-Item -Force $binRoot\*.dll $packRoot\
+    Copy-Item -Force $binRoot\*.com $packRoot\
+    if ($Context.IS_FIVEM) {
+        Copy-Item -Force $binRoot\GTMP_SubProcess_*.bin $packRoot\
+    } else {
+        Copy-Item -Force $binRoot\CitizenFX_SubProcess_*.bin $packRoot\
+    }
 
-    Copy-Item -Force -Recurse $binRoot\citizen\*         $packRoot\citizen\
+    Copy-Item -Force -Recurse $binRoot\citizen\* $packRoot\citizen\
 	
     if ($Context.IS_FIVEM) {
-        Copy-Item -Force $binRoot\FiveM_Diag.exe $packRoot\
+        Copy-Item -Force $binRoot\GTMP_Diag.exe $packRoot\
     }
 
     # Adding UI
@@ -79,9 +83,14 @@ function Invoke-PackClient {
         }
 
         $listFile = [IO.Path]::Combine($Context.PrivateRoot, "gci-list-{0}.txt" -f $Context.ProductName)
+        if (!(Test-Path $listFile) -and $Context.ProductName -eq "gtmp") {
+            # Private CFX assets may still use the upstream list name while the native product is GTMP.
+            $legacyListFile = [IO.Path]::Combine($Context.PrivateRoot, "gci-list-fivem.txt")
+            if (Test-Path $legacyListFile) { $listFile = $legacyListFile }
+        }
 
         if (!(Test-Path $listFile)) {
-            throw "No GCI list found"
+            throw "No GCI list found for $($Context.ProductName)"
         }
 
         & $Tools.gci make -r $packRoot -l $listFile

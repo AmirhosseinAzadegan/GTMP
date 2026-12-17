@@ -136,8 +136,8 @@ function delay(ms: number): Promise<void> {
 }
 
 async function showInstallFailure(parent: BrowserWindow | undefined, message: string): Promise<void> {
-  const result = await dialog.showMessageBox(parent, {
-    type: 'warning',
+  const options = {
+    type: 'warning' as const,
     title: 'نصب Rockstar Games Launcher کامل نشد',
     message,
     detail: 'برای ورود و بررسی مالکیت، Rockstar Games Launcher رسمی لازم است. احراز هویت را دور نمی‌زنیم.',
@@ -145,7 +145,10 @@ async function showInstallFailure(parent: BrowserWindow | undefined, message: st
     defaultId: 0,
     cancelId: 1,
     noLink: true,
-  })
+  }
+  const result = parent
+    ? await dialog.showMessageBox(parent, options)
+    : await dialog.showMessageBox(options)
   if (result.response === 0) await shell.openExternal(OFFICIAL_DOWNLOAD_PAGE)
 }
 
@@ -165,8 +168,8 @@ export async function ensureRockstarLauncherInstalled(
   if (existing) return { ok: true, executable: existing.executable, installedNow: false }
 
   const parentWindow = parent && !parent.isDestroyed() ? parent : undefined
-  const consent = await dialog.showMessageBox(parentWindow, {
-    type: 'info',
+  const consentOptions = {
+    type: 'info' as const,
     title: 'Rockstar Games Launcher لازم است',
     message: 'Rockstar Games Launcher رسمی روی این سیستم پیدا نشد.',
     detail: 'GTMP برای راه‌اندازی رسمی ROS به آن نیاز دارد. با انتخاب «نصب رسمی»، WinGet نصب‌کنندهٔ Rockstar را اجرا می‌کند؛ ممکن است پنجرهٔ نصب یا تأیید Windows ظاهر شود. ورود Rockstar و بررسی مالکیت بازی همچنان الزامی می‌ماند.',
@@ -174,7 +177,10 @@ export async function ensureRockstarLauncherInstalled(
     defaultId: 0,
     cancelId: 2,
     noLink: true,
-  })
+  }
+  const consent = parentWindow
+    ? await dialog.showMessageBox(parentWindow, consentOptions)
+    : await dialog.showMessageBox(consentOptions)
 
   if (consent.response === 2) {
     return { ok: false, error: 'نصب Rockstar Games Launcher لغو شد؛ بازی اجرا نشد.' }

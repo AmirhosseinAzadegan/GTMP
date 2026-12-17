@@ -97,7 +97,7 @@ try {
         }
     }.GetNewClosure()
 
-    # deploy FxDK for FiveM as well
+    # deploy FxDK for GTMP as well
     if ($ctx.IS_FIVEM) {
         $cacheName = "fxdk-five"
         $cacheDir = [IO.Path]::Combine($ctx.CachesRoot, $cacheName)
@@ -106,7 +106,7 @@ try {
 
         Write-Output "FxDK versions:", $fxdkVersions, "`n"
 
-        Invoke-LogSection "Deploying FxDK for FiveM" {
+        Invoke-LogSection "Deploying FxDK for GTMP" {
             $params = @{
                 Context = $ctx
                 Tools = $tools

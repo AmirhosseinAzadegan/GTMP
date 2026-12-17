@@ -45,7 +45,7 @@
 #endif
 
 #ifdef GTA_FIVE
-#define PRODUCT_NAME "FiveM"
+#define PRODUCT_NAME "GTMP"
 #elif defined(IS_RDR3)
 #define PRODUCT_NAME "RedM"
 #endif
@@ -368,7 +368,7 @@ void NetLibrary::ProcessOOB(const NetAddress& from, const char* oob, size_t leng
 #ifndef IS_RDR3
 				SetWindowText(CoreGetGameWindow(), va(
 #ifdef GTA_FIVE
-					L"FiveM® by Cfx.re"
+					L"GTMP"
 #elif defined(IS_RDR3)
 					L"RedM® by Cfx.re"
 #endif
@@ -1154,7 +1154,7 @@ concurrency::task<void> NetLibrary::ConnectToServer(const std::string& rootUrl)
 #if defined(IS_RDR3)
 				if (node["gamename"].is_null() || node["gamename"].get<std::string>() != "rdr3")
 				{
-					OnConnectionError("This server is not compatible with RedM, as it's for FiveM. Please join an actual RedM server instead.");
+					OnConnectionError("This server is not compatible with RedM, as it's for GTMP. Please join an actual RedM server instead.");
 					m_connectionState = CS_IDLE;
 					return true;
 				}

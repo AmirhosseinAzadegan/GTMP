@@ -4,7 +4,7 @@ export const STARK_CLIENT_VARS = {
   // UNLIMITED — بر اساس سورس واقعی (pool-sizes-state + PatchStreamingPreparation)
   // سقف ytd در فورک GT به 2048MB پچ شده (خط FatalError سخت‌کد 100MB)
   // پول‌های TxdStore هم additive تا +150k → سرورهای RP سنگین بدون کرش
-  txdPoolSize: 105500,          // پایه فورک + افزایش از CitizenFX.ini
+  txdPoolSize: 105500,          // پایه فورک + افزایش از GTMP.ini
   streamingMemory: 8192,        // MB — ytd/ytf های سنگین EUP و ماشین
   streamingRequestBudget: 3000, // استریم موازی بالا
   pedPoolSize: 8192,            // NPC/پلیر/EUP

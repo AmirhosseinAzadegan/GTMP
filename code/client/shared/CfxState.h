@@ -11,6 +11,7 @@ struct CfxState
 		INVALID,
 		FIVEM,
 		REDM,
+		GTMP,
 	};
 
 	int initialLauncherPid;
@@ -32,7 +33,7 @@ struct CfxState
 
 	wchar_t initCommandLine[2048];
 
-	// Link protocol name is used in app links like `fivem://connect/asdfgh`
+	// Link protocol name is used in app links like `gt://connect/asdfgh`
 	wchar_t linkProtocol[32];
 
 	ProductID productId;
@@ -189,9 +190,21 @@ struct CfxState
 		return (gamePid == GetCurrentProcessId());
 	}
 
+	inline bool IsGTMP()
+	{
+		return GetProductID() == ProductID::GTMP;
+	}
+
+	inline bool IsGTAFive()
+	{
+		// GTMP keeps the GTA V/FiveM-compatible runtime family while having its own product identity.
+		return GetProductID() == ProductID::FIVEM || GetProductID() == ProductID::GTMP;
+	}
+
 	inline bool IsFiveM()
 	{
-		return GetProductID() == ProductID::FIVEM;
+		// Compatibility alias: this identifies the GTA V runtime family, not the product brand.
+		return IsGTAFive();
 	}
 
 	inline bool IsRedM()
@@ -207,6 +220,16 @@ struct CfxState
 
 namespace cfx
 {
+	inline bool IsGTMP()
+	{
+		return CfxState::Get()->IsGTMP();
+	}
+
+	inline bool IsGTAFive()
+	{
+		return CfxState::Get()->IsGTAFive();
+	}
+
 	inline bool IsFiveM()
 	{
 		return CfxState::Get()->IsFiveM();

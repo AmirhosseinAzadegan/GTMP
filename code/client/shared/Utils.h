@@ -10,6 +10,14 @@
 #include <algorithm>
 #include <string_view>
 
+// Product-specific settings are kept separate from the shared CitizenFX API.
+// RedM and other CFX personalities retain their upstream settings filename.
+#if defined(GTA_FIVE)
+#define CFX_CONFIG_FILENAME L"GTMP.ini"
+#else
+#define CFX_CONFIG_FILENAME L"CitizenFX.ini"
+#endif
+
 //
 // Returns the Citizen root directory.
 //

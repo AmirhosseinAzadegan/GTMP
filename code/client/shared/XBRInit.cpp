@@ -65,7 +65,7 @@ int GetRequestedGameBuildInit()
 
 bool GetReplaceExecutableInit()
 {
-	std::wstring fpath = MakeRelativeCitPath(L"CitizenFX.ini");
+	std::wstring fpath = MakeRelativeCitPath(CFX_CONFIG_FILENAME);
 	if (GetFileAttributes(fpath.c_str()) != INVALID_FILE_ATTRIBUTES)
 	{
 		int defaultBuild = GetPrivateProfileInt(L"Game", L"DefaultBuild", 0, fpath.c_str());
@@ -82,7 +82,7 @@ bool GetReplaceExecutableInit()
 
 int GetDefaultBuildInit()
 {
-	std::wstring fpath = MakeRelativeCitPath(L"CitizenFX.ini");
+	std::wstring fpath = MakeRelativeCitPath(CFX_CONFIG_FILENAME);
 	if (GetFileAttributes(fpath.c_str()) != INVALID_FILE_ATTRIBUTES)
 	{
 		// New ini key: explicit default build persisted from sv_defaultGameBuild or legacy effectiveDefaultBuild

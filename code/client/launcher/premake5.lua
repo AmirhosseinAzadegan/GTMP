@@ -216,7 +216,7 @@ local function launcherpersonality_inner(name)
 			targetname "CitizenPayne"
 
 		filter { "options:game=five" }
-			targetname "FiveM"
+			targetname "GTMP"
 			
 		filter { "options:game=launcher" }
 			targetname "CfxLauncher"
@@ -224,7 +224,8 @@ local function launcherpersonality_inner(name)
 		filter {}
 			
 		if name ~= 'main' then
-			targetname("CitizenFX_SubProcess_" .. subprocessName)
+			local subprocessTargetPrefix = (_OPTIONS['game'] == 'five') and "GTMP_SubProcess_" or "CitizenFX_SubProcess_"
+			targetname(subprocessTargetPrefix .. subprocessName)
 		end
 		
 		linkoptions "/IGNORE:4254 /LARGEADDRESSAWARE" -- 4254 is the section type warning we tend to get

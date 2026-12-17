@@ -74,7 +74,7 @@ bool IsValidGraphicsLibrary(const std::wstring& path)
 						// as is ReShade v5+ because of an unknown crash (unless setting an override)
 						else if (fixedInfo->dwProductVersionMS >= 0x50000)
 						{
-							std::wstring fpath = MakeRelativeCitPath(L"CitizenFX.ini");
+							std::wstring fpath = MakeRelativeCitPath(CFX_CONFIG_FILENAME);
 
 							bool disableReShade5 = true;
 							const char* computername = getenv("COMPUTERNAME");

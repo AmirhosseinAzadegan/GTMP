@@ -35,7 +35,7 @@ static void Run(const boost::program_options::variables_map& map)
 {
 	if (map.count("filename") == 0)
 	{
-		printf("Usage:\n\n   fivem formats:compileShaders *.fxl...\n");
+		printf("Usage:\n\n   gtmp formats:compileShaders *.fxl...\n");
 		return;
 	}
 

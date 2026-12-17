@@ -23,11 +23,11 @@
 #define CONTENT_NAME "paynefx"
 #define GAME_EXECUTABLE L"MaxPayne3.exe"
 #elif defined(GTA_FIVE)
-#define PRODUCT_ID CfxState::ProductID::FIVEM
-#define PRODUCT_NAME L"FiveM"
+#define PRODUCT_ID CfxState::ProductID::GTMP
+#define PRODUCT_NAME L"GTMP"
 #define GAME_EXECUTABLE L"GTA5.exe"
 #define CONTENT_NAME "fivereborn"
-#define LINK_PROTOCOL L"fivem"
+#define LINK_PROTOCOL L"gt"
 #elif defined(IS_RDR3)
 #define PRODUCT_ID CfxState::ProductID::REDM
 #define PRODUCT_NAME L"RedM"
@@ -42,4 +42,12 @@
 #define PRODUCT_NAME L"Unknown CitizenFX Game"
 #define GAME_EXECUTABLE L"Game.exe"
 #define CONTENT_NAME "unk"
+#endif
+
+#if defined(GTA_FIVE)
+#define PRODUCT_REGISTRY_ROOT L"GTMP"
+#define PRODUCT_UNINSTALL_PREFIX L"GTMP_"
+#else
+#define PRODUCT_REGISTRY_ROOT L"CitizenFX"
+#define PRODUCT_UNINSTALL_PREFIX L"CitizenFX_"
 #endif

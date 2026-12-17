@@ -27,7 +27,11 @@ inline const wchar_t* MakeCfxSubProcess(const std::wstring& processType, const s
 
 	if (!origin.empty())
 	{
+#if defined(GTA_FIVE)
+		auto sub = MakeRelativeCitPath(fmt::sprintf(L"GTMP_SubProcess_%s.bin", origin));
+#else
 		auto sub = MakeRelativeCitPath(fmt::sprintf(L"CitizenFX_SubProcess_%s.bin", origin));
+#endif
 
 		const auto subAttributes = GetFileAttributesW(sub.c_str());
 		if (subAttributes == INVALID_FILE_ATTRIBUTES || (subAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
@@ -58,7 +62,7 @@ inline const wchar_t* MakeCfxSubProcess(const std::wstring& processType, const s
 #ifdef IS_LAUNCHER
 	productName = L"CGL_";
 #elif defined(GTA_FIVE)
-	productName = L"FiveM_";
+	productName = L"GTMP_";
 #elif defined(IS_FXSERVER)
 	productName = L"FXS_";
 #elif defined(IS_RDR3)

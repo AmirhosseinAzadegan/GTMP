@@ -8,6 +8,15 @@ const SUBPROCESS_FILENAME = /^GTMP_SubProcess_[A-Za-z0-9_]+\.bin$/i
 const TLS_DUMMY_DLL = 'CitiLaunch_TLSDummy.dll'
 const REQUIRED_RUNTIME_DIRECTORIES = ['bin', 'citizen', 'gen']
 const RUNTIME_STATE_DIRECTORY = 'GTMP.app'
+const NATIVE_CLIENT_MANIFEST = Object.freeze({
+  schemaVersion: 1,
+  product: 'GTMP',
+  protocol: 'gtmp-native-client',
+  executable: 'GTMP.exe',
+  linkProtocol: 'gt',
+  configFile: 'GTMP.ini',
+  dataDirectory: 'GTMP.app',
+})
 const BUILD_ARTIFACT_FILENAME = /\.(?:lib|exp|pdb|ilk|obj|formaldev)$/i
 const BUILD_ARTIFACT_NAMES = new Set([
   'pe_debug.exe',
@@ -226,12 +235,14 @@ function validateNativeClient(root) {
   }
 
   const manifestPath = path.join(resolvedRoot, 'gtmp-native-client.json')
-  if (fs.existsSync(manifestPath)) {
-    let manifest
-    try { manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) }
-    catch { throw new Error('native client manifest is not valid JSON') }
-    if (manifest?.protocol !== 'native-fork' || manifest?.executable !== 'GTMP.exe') {
-      throw new Error('native client manifest must identify the GTMP executable')
+  let manifest
+  try { manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) }
+  catch {
+    throw new Error('native client manifest is missing or not valid JSON; rebuild and stage the GTMP Native Client')
+  }
+  for (const [key, expectedValue] of Object.entries(NATIVE_CLIENT_MANIFEST)) {
+    if (manifest?.[key] !== expectedValue) {
+      throw new Error(`native client manifest has the wrong ${key}; expected ${expectedValue}`)
     }
   }
 

@@ -11,12 +11,9 @@ echo [1/4] نصب وابستگی‌های لانچر...
 call npm install --ignore-scripts || exit /b 1
 set ELECTRON_SKIP_BINARY_DOWNLOAD=
 
-echo [2/4] پیدا کردن خروجی Native Fork...
-if not defined GTMP_NATIVE_RELEASE (
-  echo [x] متغیر GTMP_NATIVE_RELEASE را به پوشه‌ای که GTMP.exe در آن ساخته شده اشاره دهید.
-  exit /b 1
-)
+echo [2/4] پیدا کردن خروجی Native GTMP...
 set "NATIVE_RELEASE=%GTMP_NATIVE_RELEASE%"
+if not defined NATIVE_RELEASE set "NATIVE_RELEASE=%~dp0..\..\code\bin\five\release"
 set "NATIVE_STAGE=resources\.native-client-staging"
 set "NATIVE_BACKUP=resources\.native-client-backup"
 set "NATIVE_EXE="
@@ -46,13 +43,13 @@ if defined NATIVE_EXE (
   echo [+] کپی runtime کامل و هم‌نسخه از خروجی CFX
   rem CoreRT.dll و فایل‌های وابسته باید کنار GTMP.exe و در شاخه‌های bin/citizen/gen بمانند.
   rem فایل‌های debug/linker و DLLهای ابزار build را وارد بسته نمی‌کنیم.
-  robocopy "%NATIVE_RELEASE%" "%NATIVE_STAGE%" /E /COPY:DAT /DCOPY:DAT /R:1 /W:1 /XD dbg /XF *.lib *.exp *.pdb *.ilk *.obj *.formaldev pe_debug.exe retarget_pe.exe msobj140.dll mspdbcore.dll CitizenFX.ini >nul
+  robocopy "%NATIVE_RELEASE%" "%NATIVE_STAGE%" /E /COPY:DAT /DCOPY:DAT /R:1 /W:1 /XD dbg FiveM.app GTMP.app /XF *.lib *.exp *.pdb *.ilk *.obj *.formaldev pe_debug.exe retarget_pe.exe msobj140.dll mspdbcore.dll CitizenFX.ini GTMP.ini >nul
   set "ROBOCOPY_EXIT=!ERRORLEVEL!"
   if !ROBOCOPY_EXIT! GEQ 8 (
     echo [x] کپی runtime شکست خورد؛ robocopy exit=!ROBOCOPY_EXIT!
     exit /b 1
   )
-  > "%NATIVE_STAGE%\gtmp-native-client.json" echo {"protocol":"native-fork","executable":"GTMP.exe"}
+  > "%NATIVE_STAGE%\gtmp-native-client.json" echo {"schemaVersion":1,"product":"GTMP","protocol":"gtmp-native-client","executable":"GTMP.exe","linkProtocol":"gt","configFile":"GTMP.ini","dataDirectory":"GTMP.app"}
   call node scripts\validate-native-client.cjs "%NATIVE_STAGE%" || exit /b 1
 
   if exist "resources\native-client" (
@@ -75,7 +72,10 @@ if defined NATIVE_EXE (
   if exist "resources\native-client\GTMP.exe" for %%F in ("resources\native-client\GTMP.exe") do if %%~zF GEQ 65536 set "NATIVE_EXE=GTMP.exe"
   if defined NATIVE_EXE (
     echo [i] کلاینت GTMP از resources\native-client استفاده می‌شود.
-    if not exist "resources\native-client\gtmp-native-client.json" > resources\native-client\gtmp-native-client.json echo {"protocol":"native-fork","executable":"GTMP.exe"}
+    if not exist "resources\native-client\gtmp-native-client.json" (
+      echo [x] manifest هویت GTMP پیدا نشد؛ Native Client را از سورس دوباره build و stage کن.
+      exit /b 1
+    )
     call node scripts\validate-native-client.cjs resources\native-client || exit /b 1
   ) else (
     echo [x] خروجی واقعی کلاینت GTMP پیدا نشد: %NATIVE_RELEASE%

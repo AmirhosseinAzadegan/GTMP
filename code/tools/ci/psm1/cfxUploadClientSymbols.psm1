@@ -157,23 +157,22 @@ function Invoke-UploadClientSymbols {
     }
 
     # Rename symbol server entries to match runtime names
-    $aliasPrefix = if ($Context.IS_FIVEM) { "FiveM" } elseif ($Context.IS_REDM) { "RedM" } else { $null }
+    $aliasPrefix = if ($Context.IS_FIVEM) { "GTMP" } elseif ($Context.IS_REDM) { "RedM" } else { $null }
+    $subprocessPrefix = if ($Context.IS_FIVEM) { "GTMP" } else { "CitizenFX" }
 
     if ($aliasPrefix) {
         # Game executables
-        foreach ($sourceDir in (Get-ChildItem -Directory -Path $symUploadDir -Filter "CitizenFX_SubProcess_game_*_aslr.exe")) {
-            if ($sourceDir.Name -match 'CitizenFX_SubProcess_game_(\d+)_aslr\.exe') {
+        foreach ($sourceDir in (Get-ChildItem -Directory -Path $symUploadDir -Filter "${subprocessPrefix}_SubProcess_game_*_aslr.exe")) {
+            if ($sourceDir.Name -match "${subprocessPrefix}_SubProcess_game_(\d+)_aslr\.exe") {
                 $buildNum = $Matches[1]
                 Rename-SymstoreEntry $symUploadDir $sourceDir.Name "${aliasPrefix}_b${buildNum}_GTAProcess.exe"
             }
         }
 
-        # CitizenFX_SubProcess_chrome -> ChromeBrowser
-        Rename-SymstoreEntry $symUploadDir "CitizenFX_SubProcess_chrome.exe" "${aliasPrefix}_ChromeBrowser"
-
-        # CitizenFX_SubProcess_game_mtl -> ROSLauncher + ROSService
-        Copy-SymstoreEntry $symUploadDir "CitizenFX_SubProcess_game_mtl.exe" "${aliasPrefix}_ROSService"
-        Rename-SymstoreEntry $symUploadDir "CitizenFX_SubProcess_game_mtl.exe" "${aliasPrefix}_ROSLauncher"
+        # Subprocesses -> stable product-specific symbol names
+        Rename-SymstoreEntry $symUploadDir "${subprocessPrefix}_SubProcess_chrome.exe" "${aliasPrefix}_ChromeBrowser"
+        Copy-SymstoreEntry $symUploadDir "${subprocessPrefix}_SubProcess_game_mtl.exe" "${aliasPrefix}_ROSService"
+        Rename-SymstoreEntry $symUploadDir "${subprocessPrefix}_SubProcess_game_mtl.exe" "${aliasPrefix}_ROSLauncher"
 
         # Main exe -> DumpServer (copy)
         Copy-SymstoreEntry $symUploadDir "${aliasPrefix}.exe" "${aliasPrefix}_DumpServer"

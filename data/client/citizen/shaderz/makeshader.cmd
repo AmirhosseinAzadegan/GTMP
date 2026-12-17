@@ -13,27 +13,27 @@ if not exist "%DX_FXC%" (
     exit /B 1
 )
 
-set CFX_CLI=FiveM.com
+set CFX_CLI=GTMP.com
 
-where /q FiveM.com
+where /q GTMP.com
 
 if errorlevel 1 (
-    if exist %~dp0\..\..\..\..\code\bin\five\debug\FiveM.com (
-        set CFX_CLI=%~dp0\..\..\..\..\code\bin\five\debug\FiveM.com
+    if exist %~dp0\..\..\..\..\code\bin\five\debug\GTMP.com (
+        set CFX_CLI=%~dp0\..\..\..\..\code\bin\five\debug\GTMP.com
         goto :yea
     )
 
-    if exist %LOCALAPPDATA%\FiveM\FiveM.app\FiveM.com (
-        set CFX_CLI=%LOCALAPPDATA%\FiveM\FiveM.app\FiveM.com
+    if exist %LOCALAPPDATA%\GTMP\GTMP.app\GTMP.com (
+        set CFX_CLI=%LOCALAPPDATA%\GTMP\GTMP.app\GTMP.com
         goto :yea
     )
 
-    if exist %~dp0\..\..\..\..\code\bin\five\release\FiveM.com (
-        set CFX_CLI=%~dp0\..\..\..\..\code\bin\five\release\FiveM.com
+    if exist %~dp0\..\..\..\..\code\bin\five\release\GTMP.com (
+        set CFX_CLI=%~dp0\..\..\..\..\code\bin\five\release\GTMP.com
         goto :yea
     )
 
-    echo Could not find FiveM.com
+    echo Could not find GTMP.com
     exit /B 1
 )
 

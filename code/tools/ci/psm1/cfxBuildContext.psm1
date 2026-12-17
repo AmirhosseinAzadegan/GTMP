@@ -161,11 +161,25 @@ function Get-CfxBuildContext {
     $premakeDirSubpath = ""
 
     switch ($env:CFX_PRODUCT_NAME) {
+        "gtmp" {
+            $ctx.IS_FIVEM = $true
+
+            $ctx.ProductName = "gtmp"
+            $ctx.ProductExeName = "GTMP.exe"
+            $ctx.PremakeGameName = "five"
+            $ctx.SentryProjectName = $env:CFX_SENTRY_PROJECT_NAME_GTMP
+            if (!$ctx.SentryProjectName) {
+                $ctx.SentryProjectName = $env:CFX_SENTRY_PROJECT_NAME_FIVEM
+            }
+
+            break
+        }
         "fivem" {
+            # Legacy build selector retained for upstream CFX scripts; this fork's native EXE is GTMP.exe.
             $ctx.IS_FIVEM = $true
 
             $ctx.ProductName = "fivem"
-            $ctx.ProductExeName = "FiveM.exe"
+            $ctx.ProductExeName = "GTMP.exe"
             $ctx.PremakeGameName = "five"
             $ctx.SentryProjectName = $env:CFX_SENTRY_PROJECT_NAME_FIVEM
 
@@ -195,7 +209,7 @@ function Get-CfxBuildContext {
         }
         Default {
             if ($RequireProductName) {
-                throw "Unknown or missing CFX_PRODUCT_NAME: $env:CFX_PRODUCT_NAME, expected one of the following: fivem, redm, fxserver"
+                throw "Unknown or missing CFX_PRODUCT_NAME: $env:CFX_PRODUCT_NAME, expected one of the following: gtmp, fivem (legacy alias), redm, fxserver"
             }
         }
     }

@@ -17,6 +17,36 @@
 #include <Error.h>
 #include <shared_mutex>
 
+#if defined(GTA_FIVE)
+static void MigrateGTMPIdentityPaths(const std::wstring& root)
+{
+	const auto currentIni = root + CFX_CONFIG_FILENAME;
+	const auto legacyIni = root + L"CitizenFX.ini";
+	if (GetFileAttributesW(currentIni.c_str()) == INVALID_FILE_ATTRIBUTES
+		&& GetFileAttributesW(legacyIni.c_str()) != INVALID_FILE_ATTRIBUTES)
+	{
+		if (!MoveFileExW(legacyIni.c_str(), currentIni.c_str(), MOVEFILE_WRITE_THROUGH))
+		{
+			OutputDebugStringW(L"GTMP could not migrate CitizenFX.ini to GTMP.ini.\n");
+		}
+	}
+
+	const auto currentState = root + L"GTMP.app";
+	const auto legacyState = root + L"FiveM.app";
+	const auto currentStateAttributes = GetFileAttributesW(currentState.c_str());
+	const auto legacyStateAttributes = GetFileAttributesW(legacyState.c_str());
+	if (currentStateAttributes == INVALID_FILE_ATTRIBUTES
+		&& legacyStateAttributes != INVALID_FILE_ATTRIBUTES
+		&& (legacyStateAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+	{
+		if (!MoveFileExW(legacyState.c_str(), currentState.c_str(), MOVEFILE_WRITE_THROUGH))
+		{
+			OutputDebugStringW(L"GTMP could not rename FiveM.app to GTMP.app; the legacy data folder will be used for this run.\n");
+		}
+	}
+}
+#endif
+
 fwPlatformString GetAbsoluteCitPath()
 {
 	auto getCitizenPath = []()
@@ -28,16 +58,34 @@ fwPlatformString GetAbsoluteCitPath()
 
 		citizenPath = initState->GetInitPath();
 
+#if defined(GTA_FIVE)
+		MigrateGTMPIdentityPaths(citizenPath);
+#endif
+
+#if defined(IS_RDR3)
+		const auto productAppDirectory = L"RedM.app";
+#elif defined(GTA_FIVE)
+		const auto productAppDirectory = L"GTMP.app";
+#else
+		const auto productAppDirectory = L"FiveM.app";
+#endif
+
 		// is this a new install, if so, migrate to subdirectory-based Citizen
 		if (initState->ranPastInstaller)
 		{
 			if (GetFileAttributes((citizenPath + L"CoreRT.dll").c_str()) == INVALID_FILE_ATTRIBUTES)
 			{
-#ifdef IS_RDR3
-				if (!CreateDirectory((citizenPath + L"RedM.app").c_str(), nullptr))
-#else
-				if (!CreateDirectory((citizenPath + L"FiveM.app").c_str(), nullptr))
+				const auto productStatePath = citizenPath + productAppDirectory;
+				bool useLegacyGtmpState = false;
+#if defined(GTA_FIVE)
+				const auto legacyGtmpStatePath = citizenPath + L"FiveM.app";
+				const auto productStateAttributes = GetFileAttributesW(productStatePath.c_str());
+				const auto legacyStateAttributes = GetFileAttributesW(legacyGtmpStatePath.c_str());
+				useLegacyGtmpState = productStateAttributes == INVALID_FILE_ATTRIBUTES
+					&& legacyStateAttributes != INVALID_FILE_ATTRIBUTES
+					&& (legacyStateAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 #endif
+				if (!useLegacyGtmpState && !CreateDirectory(productStatePath.c_str(), nullptr))
 				{
 					DWORD error = GetLastError();
 
@@ -52,14 +100,20 @@ fwPlatformString GetAbsoluteCitPath()
 		// is this subdirectory-based Citizen? if so, append the subdirectory
 		if (GetFileAttributes((citizenPath + L"CoreRT.dll").c_str()) == INVALID_FILE_ATTRIBUTES)
 		{
-			std::wstring subPath = citizenPath +
-#ifdef IS_RDR3
-								   L"RedM.app";
-#else
-								   L"FiveM.app";
+			std::wstring subPath = citizenPath + productAppDirectory;
+#if defined(GTA_FIVE)
+			if (GetFileAttributesW(subPath.c_str()) == INVALID_FILE_ATTRIBUTES)
+			{
+				const auto legacyGtmpStatePath = citizenPath + L"FiveM.app";
+				const auto legacyStateAttributes = GetFileAttributesW(legacyGtmpStatePath.c_str());
+				if (legacyStateAttributes != INVALID_FILE_ATTRIBUTES && (legacyStateAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+				{
+					subPath = legacyGtmpStatePath;
+				}
+			}
 #endif
-
-			if (GetFileAttributes(subPath.c_str()) != INVALID_FILE_ATTRIBUTES && (GetFileAttributes(subPath.c_str()) & FILE_ATTRIBUTE_DIRECTORY) != 0)
+			const auto subPathAttributes = GetFileAttributes(subPath.c_str());
+			if (subPathAttributes != INVALID_FILE_ATTRIBUTES && (subPathAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
 			{
 				citizenPath = subPath + L"\\";
 			}
@@ -122,7 +176,7 @@ fwPlatformString GetAbsoluteGamePath()
 
 	if (!initState->gameDirectory[0])
 	{
-		std::wstring fpath = MakeRelativeCitPath(L"CitizenFX.ini");
+		std::wstring fpath = MakeRelativeCitPath(CFX_CONFIG_FILENAME);
 
 		if (GetFileAttributes(fpath.c_str()) == INVALID_FILE_ATTRIBUTES)
 		{
