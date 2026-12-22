@@ -35,14 +35,14 @@ export default function Profile(){
   useEffect(()=>{
     servers.forEach(async s=>{
       try{
-        const r=await fetch(`/api/shop/server/${s.id}`); const j=await r.json()
+        const r=await apiFetch(`/api/shop/server/${s.id}`); const j=await r.json()
         if(j.items?.length) setPurchased(prev=> ({...prev, [s.id]: j.items}))
       } catch{}
     })
     if(mobile){
       apiFetch('/api/referral/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ mobile, name })}).then(r=>r.json()).then(d=>{ setRefCode(d.code||''); setRefLink(d.link||'') }).catch(()=>{})
-      fetch(`/api/referral/my/${mobile}`).then(r=>r.json()).then(d=> setReferrals(d.referrals||[])).catch(()=>{})
-      fetch(`/api/referral/credits/${mobile}`).then(r=>r.json()).then(d=> setRefCredits(d.credits||0)).catch(()=>{})
+      apiFetch(`/api/referral/my/${mobile}`).then(r=>r.json()).then(d=> setReferrals(d.referrals||[])).catch(()=>{})
+      apiFetch(`/api/referral/credits/${mobile}`).then(r=>r.json()).then(d=> setRefCredits(d.credits||0)).catch(()=>{})
       apiFetch('/api/leaderboard').then(r=>r.json()).then(d=> setLeader(d.leaderboard||[])).catch(()=>{})
       apiFetch('/api/me',{headers:{ Authorization:`Bearer ${localStorage.getItem('stark_token')||''}` }})
         .then(r=>r.json()).then(setMe).catch(()=>{})

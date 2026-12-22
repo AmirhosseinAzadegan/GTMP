@@ -86,7 +86,7 @@ function ServerListSync(){
 function DeepLinkRouter(){
   const navigate = useNavigate()
   useEffect(()=>{
-    const st = (window as any).gtmp
+    const st = window.gtmp
     if(st?.onDeepLink){
       st.onDeepLink((t: { host: string, port: string })=>{
         useStore.getState().setPendingConnect({ ip: t.host, port: t.port })
@@ -111,7 +111,7 @@ function UpdateChecker(){
       try{
         const r = await apiFetch('/api/launcher/version')
         const j = await r.json()
-        const local = await ((window as any).gtmp?.getVersion?.() ?? '1.0.0')
+        const local = await (window.gtmp?.getVersion?.() ?? '1.0.0')
         if(j?.version && semverGt(j.version, local)) setUpd(j)
       }catch{}
     })()
@@ -120,7 +120,7 @@ function UpdateChecker(){
   return (
     <div className="fixed bottom-4 left-4 z-50 glass rounded-xl px-4 py-3 flex items-center gap-3 border border-[#D4AF37]/30 shadow-gold">
       <span className="text-sm">🚀 {t('update.new')} <b>{upd.version}</b></span>
-      <button onClick={()=> (window as any).gtmp ? window.open(upd.url,'_blank') : location.href=upd.url}
+      <button onClick={()=> window.gtmp ? window.open(upd.url,'_blank') : location.href=upd.url}
         className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#D4AF37] to-[#FFD86B] text-black text-xs font-bold">{t('update.download')}</button>
     </div>
   )
@@ -167,7 +167,7 @@ function ConnectStatusToast(){
   const timer = useRef<number | undefined>(undefined)
 
   useEffect(()=>{
-    const g = (window as any).gtmp
+    const g = window.gtmp
     if(!g?.onConnectStatus) return
     g.onConnectStatus((st: { stage: string, text: string, percent?: number })=>{
       setS(st)
@@ -242,11 +242,11 @@ function PlaytimeHeartbeat(){
     const hash = window.location.hash || window.location.search
     const m = hash.match(/r=(GT-[A-Za-z0-9-]+)/)
     if(m && !localStorage.getItem('stark_referral_used')){
-      fetch('/api/referral/use',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ newMobile: mobile, code: m[1] })}).then(()=> localStorage.setItem('stark_referral_used', m[1])).catch(()=>{})
+      apiFetch('/api/referral/use',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ newMobile: mobile, code: m[1] })}).then(()=> localStorage.setItem('stark_referral_used', m[1])).catch(()=>{})
     }
     const iv=setInterval(()=>{
-      fetch('/api/leaderboard/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ mobile, name, minutes:1 })}).catch(()=>{})
-      fetch('/api/referral/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ mobile, minutes:1 })}).catch(()=>{})
+      apiFetch('/api/leaderboard/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ mobile, name, minutes:1 })}).catch(()=>{})
+      apiFetch('/api/referral/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ mobile, minutes:1 })}).catch(()=>{})
     }, 60000)
     return()=> clearInterval(iv)
   },[])

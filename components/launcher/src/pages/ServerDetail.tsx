@@ -16,13 +16,13 @@ export default function ServerDetail(){
   const [pros,setPros]=useState('')
   const [cons,setCons]=useState('')
   const [cmsg,setCmsg]=useState('')
-  const loadComments=()=> fetch(`/api/comments/${id}`).then(r=>r.json()).then(d=> setComments(d.comments||[])).catch(()=>{})
+  const loadComments=()=> apiFetch(`/api/comments/${id}`).then(r=>r.json()).then(d=> setComments(d.comments||[])).catch(()=>{})
   useEffect(()=>{ loadComments() },[id])
   const postComment=async()=>{
     const mobile=localStorage.getItem('stark_mobile')||''
     const author=localStorage.getItem('stark_name')||'کاربر'
     if(!mobile) return setCmsg('باید لاگین کنی')
-    const r=await fetch(`/api/comments/${id}`,{method:'POST',headers:{'Content-Type':'application/json', Authorization:`Bearer ${localStorage.getItem('stark_token')||''}`},body:JSON.stringify({ text, strengths:pros, weaknesses:cons, author, mobile })})
+    const r=await apiFetch(`/api/comments/${id}`,{method:'POST',headers:{'Content-Type':'application/json', Authorization:`Bearer ${localStorage.getItem('stark_token')||''}`},body:JSON.stringify({ text, strengths:pros, weaknesses:cons, author, mobile })})
     const j=await r.json()
     if(!r.ok) return setCmsg(j.error)
     setText(''); setPros(''); setCons(''); setCmsg('✓ ثبت شد'); loadComments()
@@ -47,8 +47,8 @@ export default function ServerDetail(){
       await apiFetch('/api/auth/bale-welcome',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ mobile, name, ip, serverName: server.name })})
     }catch{}
     try{
-      if ((window as any).gtmp) {
-        const res = await (window as any).gtmp.connect({ ip: server.ip, port: String(server.port), gtaPath: st.gtaPath, txdPoolSize: st.txdPoolSize, starkGuard: st.starkGuard !== false })
+      if (window.gtmp?.connect) {
+        const res = await window.gtmp.connect({ ip: server.ip, port: String(server.port), gtaPath: st.gtaPath, txdPoolSize: st.txdPoolSize, starkGuard: st.starkGuard !== false })
         setConnToast(res.success ? `✓ ${res.message}` : `✗ ${res.error}`)
         if(!res.success) setConnecting(false)
       } else {

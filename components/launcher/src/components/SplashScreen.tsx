@@ -13,7 +13,7 @@ export default function SplashScreen({ onDone }: { onDone: () => void }) {
   const [fade, setFade] = useState(false)
 
   useEffect(() => {
-    const g = (window as any).gtmp
+    const g = window.gtmp
     g?.onProgress?.((p: { pct: number, text: string }) => {
       setPct((cur) => Math.max(cur, Math.min(92, p.pct)))
       if (p.text) setLine(p.text)

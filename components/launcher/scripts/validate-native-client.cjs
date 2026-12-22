@@ -191,7 +191,7 @@ function rejectBuildArtifacts(root) {
   }
 }
 
-function validateNativeClient(root) {
+function validateNativeClient(root, options = {}) {
   const resolvedRoot = path.resolve(root)
   if (!fs.existsSync(resolvedRoot) || !fs.statSync(resolvedRoot).isDirectory()) {
     throw new Error(`native-client directory is missing: ${resolvedRoot}`)
@@ -232,6 +232,19 @@ function validateNativeClient(root) {
 
   for (const name of expectedSubprocesses) {
     requirePortableExecutable(resolvedRoot, name, 1)
+  }
+
+  const nativeUiFiles = []
+  if (options.requireUi === true) {
+    nativeUiFiles.push(requirePortableExecutable(resolvedRoot, 'GTMPLauncherUI.dll', MIN_RUNTIME_DLL_SIZE))
+    requirePortableExecutable(resolvedRoot, 'bin/libcef.dll', MIN_RUNTIME_DLL_SIZE)
+    requirePortableExecutable(resolvedRoot, 'bin/chrome_elf.dll', 1)
+    requirePortableExecutable(resolvedRoot, 'bin/libEGL.dll', 1)
+    requirePortableExecutable(resolvedRoot, 'bin/libGLESv2.dll', 1)
+    requireFile(resolvedRoot, 'bin/icudtl.dat', 1)
+    requireFile(resolvedRoot, 'bin/cef/en-US.pak', 1)
+    requireDirectory(resolvedRoot, 'GTMP.app/launcher-ui')
+    requireFile(resolvedRoot, 'GTMP.app/launcher-ui/index.html', 16)
   }
 
   const manifestPath = path.join(resolvedRoot, 'gtmp-native-client.json')
@@ -286,6 +299,7 @@ function validateNativeClient(root) {
     runtimeDirectories: REQUIRED_RUNTIME_DIRECTORIES,
     subprocessCount: expectedSubprocesses.length,
     subprocessNames: expectedSubprocesses,
+    nativeUiHost: nativeUiFiles.length ? path.basename(nativeUiFiles[0].path) : null,
   }
 }
 
@@ -293,12 +307,18 @@ module.exports = validateNativeClient
 
 if (require.main === module) {
   try {
-    const root = process.argv[2] || path.join(__dirname, '..', 'resources', 'native-client')
-    const result = validateNativeClient(root)
+    const args = process.argv.slice(2)
+    const root = args.find(argument => argument !== '--require-ui')
+      || path.join(__dirname, '..', 'resources', 'native-client')
+    const requireUi = args.includes('--require-ui')
+    const result = validateNativeClient(root, { requireUi })
     const fallbackSummary = result.componentDllFallbacks.length
       ? `; component DLL fallbacks=${result.componentDllFallbacks.join(', ')}`
       : ''
-    console.log(`Native client OK: ${result.executable}; CFX runtime OK (CoreRT.dll, CitizenGame.dll, components=${result.componentDllCount}${fallbackSummary}, bin/citizen/gen); ROS DLL OK; TLS DLL OK; subprocesses=${result.subprocessCount}`)
+    const nativeUiSummary = result.nativeUiHost
+      ? `; native UI host OK (${result.nativeUiHost}, CEF runtime and static UI)`
+      : ''
+    console.log(`Native client OK: ${result.executable}; CFX runtime OK (CoreRT.dll, CitizenGame.dll, components=${result.componentDllCount}${fallbackSummary}, bin/citizen/gen); ROS DLL OK; TLS DLL OK; subprocesses=${result.subprocessCount}${nativeUiSummary}`)
   } catch (error) {
     console.error(`Native client validation failed: ${error.message}`)
     process.exitCode = 1

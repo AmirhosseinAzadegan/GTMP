@@ -14,8 +14,8 @@ export default function Referral(){
   }
   const load=async()=>{
     if(!mobile) return
-    const r=await fetch(`/api/referral/my/${mobile}`); const j=await r.json(); setMy(j)
-    const cr=await fetch(`/api/referral/credits/${mobile}`); const cj=await cr.json(); setCredits(cj.credits||0)
+    const r=await apiFetch(`/api/referral/my/${mobile}`); const j=await r.json(); setMy(j)
+    const cr=await apiFetch(`/api/referral/credits/${mobile}`); const cj=await cr.json(); setCredits(cj.credits||0)
   }
   useEffect(()=>{ if(mobile){ gen(); load() } },[mobile])
 

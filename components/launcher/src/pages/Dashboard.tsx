@@ -3,6 +3,7 @@ import { useStore } from '../lib/store'
 import { useNavigate } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { asset } from '../lib/asset'
+import { apiFetch } from '../lib/api'
 import BoostModal from '../components/BoostModal'
 
 export default function Dashboard(){
@@ -27,7 +28,7 @@ export default function Dashboard(){
     const mobile=localStorage.getItem('stark_mobile')||''
     const name=localStorage.getItem('stark_name')||'کاربر'
     const ip=localStorage.getItem('stark_ip')||''
-    try{ await fetch('/api/auth/bale-welcome',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ mobile, name, ip, serverName })}) } catch{}
+    try{ await apiFetch('/api/auth/bale-welcome',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ mobile, name, ip, serverName })}) } catch{}
   }
 
   const handleConnect = async (s: any) => {
@@ -36,8 +37,8 @@ export default function Dashboard(){
     window.dispatchEvent(new CustomEvent('stark:enterGame'))
     // Bale welcome on every server enter
     sendBaleWelcome(s.name)
-    if ((window as any).gtmp) {
-      await (window as any).gtmp.connect({ ip: s.ip, port: s.port, gtaPath: st.gtaPath, txdPoolSize: st.txdPoolSize, starkGuard: true })
+    if (window.gtmp?.connect) {
+      await window.gtmp.connect({ ip: s.ip, port: s.port, gtaPath: st.gtaPath, txdPoolSize: st.txdPoolSize, starkGuard: true })
     }
   }
 

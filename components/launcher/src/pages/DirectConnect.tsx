@@ -21,8 +21,8 @@ export default function DirectConnect(){
     if(connecting) return setMsg('یک اتصال دیگر در حال اجراست؛ لطفاً دوباره کلیک نکن.')
     setConnecting(true)
     try{
-      if((window as any).gtmp){
-        const res = await (window as any).gtmp.connect({ ip, port, gtaPath })
+      if(window.gtmp?.connect){
+        const res = await window.gtmp.connect({ ip, port, gtaPath })
         setMsg(res.success ? `✓ ${res.message}` : `✗ ${res.error}`)
         if(!res.success) setConnecting(false)
       } else {

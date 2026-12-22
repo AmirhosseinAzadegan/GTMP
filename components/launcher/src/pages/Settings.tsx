@@ -23,11 +23,11 @@ export default function Settings(){
   }
   const { t, lang, setLang } = useI18n()
   const pickFolder = async () => {
-    const p = await (window as any).gtmp?.openDirectory?.()
+    const p = await window.gtmp?.openDirectory?.()
     if(p) setLocal({...local, gtaPath: p})
   }
   const detectGta = async () => {
-    const p = await (window as any).gtmp?.detectGtaPath?.()
+    const p = await window.gtmp?.detectGtaPath?.()
     if(p){ setLocal({...local, gtaPath: p}); setSaved(false) }
   }
   const save = () => { setSettings(local); setSaved(true); setTimeout(()=>setSaved(false),2200) }
@@ -64,7 +64,7 @@ export default function Settings(){
             <div className="mt-1 flex gap-2">
               <input value={local.gtaPath} onChange={e=>setLocal({...local, gtaPath:e.target.value})} placeholder="C:\Program Files\Rockstar Games\GTAV" className="flex-1 px-4 py-3 rounded-xl bg-[#0B0F1E] border border-white/10 focus:border-[#D4AF37]/40 outline-none text-sm"/>
               <button onClick={pickFolder} className="px-4 py-3 rounded-xl bg-white/5 border border-white/10 flex items-center gap-2 hover:bg-white/10"><FolderOpen className="w-4 h-4"/> {t('common.select')}</button>
-              {(window as any).gtmp?.detectGtaPath && <button onClick={detectGta} className="px-4 py-3 rounded-xl bg-[#0EA5E9]/10 border border-[#0EA5E9]/30 flex items-center gap-2 hover:bg-[#0EA5E9]/20 text-[#7DD3FC]"><Search className="w-4 h-4"/> {t('settings.detectGta')}</button>}
+              {window.gtmp?.detectGtaPath && <button onClick={detectGta} className="px-4 py-3 rounded-xl bg-[#0EA5E9]/10 border border-[#0EA5E9]/30 flex items-center gap-2 hover:bg-[#0EA5E9]/20 text-[#7DD3FC]"><Search className="w-4 h-4"/> {t('settings.detectGta')}</button>}
             </div>
           </div>
 

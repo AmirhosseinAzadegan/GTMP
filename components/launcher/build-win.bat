@@ -10,6 +10,10 @@ cd /d "%~dp0"
 echo [1/4] نصب وابستگی‌های لانچر...
 call npm install --ignore-scripts || exit /b 1
 set ELECTRON_SKIP_BINARY_DOWNLOAD=
+if /I "%GTMP_NATIVE_SHELL_ONLY%"=="1" (
+  echo [i] ساخت UI ثابت برای پوستهٔ Native؛ Electron اجرا نخواهد شد.
+  call npm run build:ui || exit /b 1
+)
 
 echo [2/4] پیدا کردن خروجی Native GTMP...
 set "NATIVE_RELEASE=%GTMP_NATIVE_RELEASE%"
@@ -50,7 +54,12 @@ if defined NATIVE_EXE (
     exit /b 1
   )
   > "%NATIVE_STAGE%\gtmp-native-client.json" echo {"schemaVersion":1,"product":"GTMP","protocol":"gtmp-native-client","executable":"GTMP.exe","linkProtocol":"gt","configFile":"GTMP.ini","dataDirectory":"GTMP.app"}
-  call node scripts\validate-native-client.cjs "%NATIVE_STAGE%" || exit /b 1
+  if /I "%GTMP_NATIVE_SHELL_ONLY%"=="1" (
+    call node scripts\stage-native-ui.cjs "%NATIVE_STAGE%" "dist" "%NATIVE_RELEASE%" || exit /b 1
+    call node scripts\validate-native-client.cjs "%NATIVE_STAGE%" --require-ui || exit /b 1
+  ) else (
+    call node scripts\validate-native-client.cjs "%NATIVE_STAGE%" || exit /b 1
+  )
 
   if exist "resources\native-client" (
     move "resources\native-client" "%NATIVE_BACKUP%" >nul
@@ -76,12 +85,25 @@ if defined NATIVE_EXE (
       echo [x] manifest هویت GTMP پیدا نشد؛ Native Client را از سورس دوباره build و stage کن.
       exit /b 1
     )
-    call node scripts\validate-native-client.cjs resources\native-client || exit /b 1
+    if /I "%GTMP_NATIVE_SHELL_ONLY%"=="1" (
+      call node scripts\stage-native-ui.cjs "resources\native-client" "dist" "%NATIVE_RELEASE%" || exit /b 1
+      call node scripts\validate-native-client.cjs resources\native-client --require-ui || exit /b 1
+    ) else (
+      call node scripts\validate-native-client.cjs resources\native-client || exit /b 1
+    )
   ) else (
     echo [x] خروجی واقعی کلاینت GTMP پیدا نشد: %NATIVE_RELEASE%
     echo [x] ابتدا کلاینت را build کن و در مسیر bin\five\release قرار بده.
     exit /b 1
   )
+)
+
+if /I "%GTMP_NATIVE_SHELL_ONLY%"=="1" (
+  echo [i] Native shell در resources\native-client stage و validate شد.
+  echo [i] برای smoke test اجرا کن: resources\native-client\GTMP.exe --launcher-ui
+  echo [i] electron-builder عمداً اجرا نشد.
+  endlocal
+  exit /b 0
 )
 
 echo [3/4] بیلد لانچر (tsc + electron-builder)...

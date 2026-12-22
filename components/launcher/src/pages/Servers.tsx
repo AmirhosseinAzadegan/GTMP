@@ -39,8 +39,8 @@ export default function Servers() {
       await apiFetch('/api/auth/bale-welcome',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ mobile, name, ip, serverName: s.name })})
     } catch{}
     try{
-      if ((window as any).gtmp) {
-        const res = await (window as any).gtmp.connect({ ip: s.ip, port: s.port, gtaPath: st.gtaPath, txdPoolSize: st.txdPoolSize, starkGuard: true })
+      if (window.gtmp?.connect) {
+        const res = await window.gtmp.connect({ ip: s.ip, port: s.port, gtaPath: st.gtaPath, txdPoolSize: st.txdPoolSize, starkGuard: true })
         setToast(res.success ? `✓ ${res.message}` : `✗ ${res.error}`)
         if(!res.success) setConnecting(false)
       } else {

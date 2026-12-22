@@ -23,9 +23,9 @@ let _device: string | null = null
 export async function starkDeviceId(): Promise<string> {
   if(_device) return _device
   try{
-    const w = window as any
-    if(w.gtmp?.getDeviceId){
-      const d: string = await w.gtmp.getDeviceId()
+    const host = typeof window !== 'undefined' ? window.gtmp : undefined
+    if(host?.getDeviceId){
+      const d = await host.getDeviceId()
       _device = d
       localStorage.setItem('stark_device', d)
       return d

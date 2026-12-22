@@ -22,13 +22,13 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
     if (localStorage.getItem('stark_token')) {
       // already logged in — still need lang/path if first run
     }
-    ;(window as any).gtmp?.detectGtaPath?.().then((p: string | null) => {
+    ;window.gtmp?.detectGtaPath?.().then((p: string | null) => {
       if (p) setPath(p)
     }).catch(() => {})
   }, [])
 
   const pickFolder = async () => {
-    const p = await (window as any).gtmp?.openDirectory?.()
+    const p = await window.gtmp?.openDirectory?.()
     if (p) setPath(p)
   }
 
@@ -40,7 +40,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
 
   const nextFromGta = async () => {
     if (!path.trim()) { setMsg(t('err.invalidPath')); return }
-    const ok = await (window as any).gtmp?.exists?.(path.replace(/[/\\]+$/, '') + '/GTA5.exe')
+    const ok = await window.gtmp?.exists?.(path.replace(/[/\\]+$/, '') + '/GTA5.exe')
       ?? true
     if (!ok) { setMsg(t('err.invalidPath')); return }
     setSettings({ gtaPath: path })
@@ -124,7 +124,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
               className="w-full px-3 py-3 rounded-xl bg-[#0B0F1E] border border-white/10 text-sm ltr" placeholder="C:\\Program Files\\Rockstar Games\\Grand Theft Auto V" />
             <div className="flex gap-2 mt-3">
               <button onClick={pickFolder} className="flex-1 py-2.5 rounded-xl bg-white/10 font-bold text-sm">{t('common.select')}</button>
-              <button onClick={async () => { const p = await (window as any).gtmp?.detectGtaPath?.(); if (p) setPath(p) }}
+              <button onClick={async () => { const p = await window.gtmp?.detectGtaPath?.(); if (p) setPath(p) }}
                 className="flex-1 py-2.5 rounded-xl bg-white/10 font-bold text-sm">{t('settings.detectGta')}</button>
             </div>
             {msg && <div className="mt-3 text-xs text-red-400">{msg}</div>}

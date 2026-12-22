@@ -28,6 +28,7 @@
 #include <CrossBuildRuntime.h>
 
 #include <shobjidl.h>
+#include <shellapi.h>
 
 #include <Error.h>
 
@@ -127,6 +128,71 @@ void DLLError(DWORD errorCode, std::string_view dllName)
 #include "OSChecks.h"
 #endif
 
+#if defined(GTA_FIVE) && (defined(LAUNCHER_PERSONALITY_MAIN) || defined(LAUNCHER_PERSONALITY_CHROME))
+static bool HasGTMPCommandLineSwitch(const wchar_t* switchName)
+{
+	int argumentCount = 0;
+	LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
+	if (!arguments) return false;
+
+	bool found = false;
+	for (int index = 1; index < argumentCount; ++index)
+	{
+		if (!_wcsicmp(arguments[index], switchName))
+		{
+			found = true;
+			break;
+		}
+	}
+	LocalFree(arguments);
+	return found;
+}
+
+static bool HasGTMPNativeLauncherSwitch()
+{
+	return HasGTMPCommandLineSwitch(L"--launcher-ui")
+		|| HasGTMPCommandLineSwitch(L"--gtmp-cef-subprocess");
+}
+
+static int RunGTMPNativeLauncher()
+{
+	wchar_t executablePath[32768]{};
+	const DWORD length = GetModuleFileNameW(nullptr, executablePath, _countof(executablePath));
+	if (length == 0 || length >= _countof(executablePath)) return ERROR_PATH_NOT_FOUND;
+
+	const auto installRoot = std::filesystem::path(executablePath).parent_path();
+	const auto runtimeDirectory = installRoot / L"bin";
+	const DWORD runtimeAttributes = GetFileAttributesW(runtimeDirectory.c_str());
+	if (runtimeAttributes != INVALID_FILE_ATTRIBUTES && (runtimeAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+	{
+		// The CEF host uses the shared CRT; the launcher package keeps redistributables under bin.
+		SetDllDirectoryW(runtimeDirectory.c_str());
+	}
+	const auto pluginPath = installRoot / L"GTMPLauncherUI.dll";
+	HMODULE plugin = LoadLibraryExW(pluginPath.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+	if (!plugin)
+	{
+		const bool isCefSubprocess = HasGTMPCommandLineSwitch(L"--gtmp-cef-subprocess");
+		if (isCefSubprocess) OutputDebugStringW(L"GTMPLauncherUI.dll is missing; CEF subprocess startup was aborted.\n");
+		else MessageBoxW(nullptr, L"GTMPLauncherUI.dll is missing. Rebuild the native GTMP client and stage the native UI.", L"GTMP Native Launcher", MB_OK | MB_ICONERROR);
+		return ERROR_MOD_NOT_FOUND;
+	}
+
+	using NativeLauncherEntry = int(WINAPI*)();
+	const auto entry = reinterpret_cast<NativeLauncherEntry>(GetProcAddress(plugin, "GTMPLauncherUI_Run"));
+	if (!entry)
+	{
+		FreeLibrary(plugin);
+		MessageBoxW(nullptr, L"GTMPLauncherUI.dll does not export its expected entry point.", L"GTMP Native Launcher", MB_OK | MB_ICONERROR);
+		return ERROR_PROC_NOT_FOUND;
+	}
+
+	const int result = entry();
+	FreeLibrary(plugin);
+	return result;
+}
+#endif
+
 int RealMain()
 {
 #ifdef LAUNCHER_PERSONALITY_MAIN
@@ -160,6 +226,10 @@ int RealMain()
 	{
 		loadSystemDll(dll);
 	}
+
+#if defined(GTA_FIVE) && (defined(LAUNCHER_PERSONALITY_MAIN) || defined(LAUNCHER_PERSONALITY_CHROME))
+	if (HasGTMPNativeLauncherSwitch()) return RunGTMPNativeLauncher();
+#endif
 
 	bool toolMode = false;
 

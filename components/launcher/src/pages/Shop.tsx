@@ -37,7 +37,7 @@ export default function Shop(){
     // اگر لوگوی چشمک‌زن انتخاب شده، اول لوگو را آپلود کن
     if(selectedIds.includes('blinkingLogo') && logoData){
       try{
-        await fetch(`/api/servers/${selectedServer}/logo`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ logo: logoData })})
+        await apiFetch(`/api/servers/${selectedServer}/logo`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ logo: logoData })})
         setServers(servers.map(s=> s.id===selectedServer ? {...s, logo:logoData} as any : s))
       } catch{}
     }

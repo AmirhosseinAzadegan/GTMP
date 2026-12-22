@@ -129,6 +129,9 @@ local function launcherpersonality_inner(name)
 		buildoptions "/MP"
 		
 		links { "dbghelp", "psapi", "comctl32", "wininet", "winhttp", "crypt32" }
+		if _OPTIONS['game'] == 'five' and os.istarget('windows') and (name == 'main' or name == 'chrome') then
+			links { "shell32" } -- CommandLineToArgvW for the native launcher/CEF subprocess switch.
+		end
 		
 		if isLauncherPersonality(name) then
 			add_dependencies { 'vendor:minhook-crt' }
@@ -285,6 +288,27 @@ if _OPTIONS['game'] == 'five' then
 	launcherpersonality 'game_mtl'
 elseif _OPTIONS['game'] == 'rdr3' then
 	launcherpersonality 'game_mtl'
+end
+
+-- The launcher browser host is isolated in a DLL so CEF's dynamic CRT and
+-- native dependencies do not change the CitizenFX launcher executable's CRT.
+if _OPTIONS['game'] == 'five' and os.istarget('windows') then
+	group 'launcher'
+	project 'GTMPLauncherUI'
+		targetname 'GTMPLauncherUI'
+		kind 'SharedLib'
+		language 'C++'
+		staticruntime 'Off'
+		defines { 'GTMP_NATIVE_UI_PLUGIN', 'NOMINMAX', 'WIN32_LEAN_AND_MEAN' }
+		flags { 'NoManifest', 'NoImportLib' }
+		files { 'NativeLauncherUI.cpp' }
+		includedirs { '../../../vendor/cef/' }
+		libdirs { '../../../vendor/cef/Release/' }
+		links { 'libcef_dll', 'delayimp', 'libGLESv2', 'libcef', 'shlwapi', 'shell32', 'ole32', 'version', 'advapi32' }
+		dependson { 'libcef_dll' }
+		linkoptions { '/DELAYLOAD:libcef.dll' }
+		symbols 'Full'
+	group ''
 end
 
 group 'subprocess'
