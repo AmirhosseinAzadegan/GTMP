@@ -191,6 +191,92 @@ function rejectBuildArtifacts(root) {
   }
 }
 
+function rejectElectronRuntime(root) {
+  const pending = [root]
+  while (pending.length) {
+    const directory = pending.pop()
+    for (const name of fs.readdirSync(directory)) {
+      const fullPath = path.join(directory, name)
+      const stat = fs.lstatSync(fullPath)
+      if (stat.isDirectory()) {
+        pending.push(fullPath)
+        continue
+      }
+      if (name.toLowerCase() === 'electron.exe' || name.toLowerCase() === 'electron.asar') {
+        throw new Error(`Electron runtime must not be packaged in the native shell: ${path.relative(root, fullPath)}`)
+      }
+    }
+  }
+}
+
+function validateNativeLauncherShell(root) {
+  const resolvedRoot = path.resolve(root)
+  if (!fs.existsSync(resolvedRoot) || !fs.statSync(resolvedRoot).isDirectory()) {
+    throw new Error(`native launcher shell directory is missing: ${resolvedRoot}`)
+  }
+
+  // --launcher-ui is dispatched in Main.cpp before the normal Native Client
+  // runtime, ROS bootstrap, or game components are initialized. Validate only
+  // the exact files that the standalone CEF shell loads; a shell smoke stage is
+  // not a complete or releasable Native Client package.
+  const executable = requirePortableExecutable(resolvedRoot, 'GTMP.exe', MIN_EXECUTABLE_SIZE)
+  const nativeUiHost = requirePortableExecutable(resolvedRoot, 'GTMPLauncherUI.dll', MIN_RUNTIME_DLL_SIZE)
+  const chromeSubprocess = requirePortableExecutable(resolvedRoot, 'GTMP_SubProcess_chrome.bin', 1)
+  requireDirectory(resolvedRoot, 'bin')
+  requirePortableExecutable(resolvedRoot, 'bin/libcef.dll', MIN_RUNTIME_DLL_SIZE)
+  requirePortableExecutable(resolvedRoot, 'bin/chrome_elf.dll', 1)
+  requirePortableExecutable(resolvedRoot, 'bin/libEGL.dll', 1)
+  requirePortableExecutable(resolvedRoot, 'bin/libGLESv2.dll', 1)
+  requireFile(resolvedRoot, 'bin/icudtl.dat', 1)
+  requireFile(resolvedRoot, 'bin/cef/en-US.pak', 1)
+  requireDirectory(resolvedRoot, 'GTMP.app/launcher-ui')
+  const uiIndex = requireFile(resolvedRoot, 'GTMP.app/launcher-ui/index.html', 16)
+
+  const manifest = requireJson(resolvedRoot, 'gtmp-native-client.json').value
+  for (const [key, expectedValue] of Object.entries(NATIVE_CLIENT_MANIFEST)) {
+    if (manifest?.[key] !== expectedValue) {
+      throw new Error(`native client manifest has the wrong ${key}; expected ${expectedValue}`)
+    }
+  }
+
+  const allowedDirectories = new Set([
+    ...REQUIRED_RUNTIME_DIRECTORIES,
+    RUNTIME_STATE_DIRECTORY,
+  ].map(name => name.toLowerCase()))
+  for (const name of fs.readdirSync(resolvedRoot)) {
+    const fullPath = path.join(resolvedRoot, name)
+    const stat = fs.lstatSync(fullPath)
+    const lowerName = name.toLowerCase()
+    if (stat.isSymbolicLink()) {
+      throw new Error(`native shell must not contain symbolic links: ${name}`)
+    }
+    if (stat.isDirectory()) {
+      if (!allowedDirectories.has(lowerName)) {
+        throw new Error(`native shell folder contains an unexpected directory: ${name}`)
+      }
+      continue
+    }
+    if (/\.(?:dll|exe)$/i.test(name)) requirePortableExecutable(resolvedRoot, name, 1)
+    if (lowerName.endsWith('.bin') && (!SUBPROCESS_FILENAME.test(name) || /3411/i.test(name))) {
+      throw new Error(`native shell folder contains an unexpected or blocked binary: ${name}`)
+    }
+  }
+
+  rejectBuildArtifacts(resolvedRoot)
+  rejectElectronRuntime(resolvedRoot)
+
+  return {
+    executable: path.basename(executable.path),
+    executableSize: executable.size,
+    nativeUiHost: path.basename(nativeUiHost.path),
+    nativeUiHostSize: nativeUiHost.size,
+    chromeSubprocess: path.basename(chromeSubprocess.path),
+    chromeSubprocessSize: chromeSubprocess.size,
+    uiIndex: path.relative(resolvedRoot, uiIndex.path),
+    fullNativeClientValidated: false,
+  }
+}
+
 function validateNativeClient(root, options = {}) {
   const resolvedRoot = path.resolve(root)
   if (!fs.existsSync(resolvedRoot) || !fs.statSync(resolvedRoot).isDirectory()) {
@@ -304,21 +390,33 @@ function validateNativeClient(root, options = {}) {
 }
 
 module.exports = validateNativeClient
+module.exports.validateNativeLauncherShell = validateNativeLauncherShell
 
 if (require.main === module) {
   try {
     const args = process.argv.slice(2)
-    const root = args.find(argument => argument !== '--require-ui')
+    const flags = new Set(['--require-ui', '--shell-only'])
+    const root = args.find(argument => !flags.has(argument))
       || path.join(__dirname, '..', 'resources', 'native-client')
     const requireUi = args.includes('--require-ui')
-    const result = validateNativeClient(root, { requireUi })
-    const fallbackSummary = result.componentDllFallbacks.length
-      ? `; component DLL fallbacks=${result.componentDllFallbacks.join(', ')}`
-      : ''
-    const nativeUiSummary = result.nativeUiHost
-      ? `; native UI host OK (${result.nativeUiHost}, CEF runtime and static UI)`
-      : ''
-    console.log(`Native client OK: ${result.executable}; CFX runtime OK (CoreRT.dll, CitizenGame.dll, components=${result.componentDllCount}${fallbackSummary}, bin/citizen/gen); ROS DLL OK; TLS DLL OK; subprocesses=${result.subprocessCount}${nativeUiSummary}`)
+    const shellOnly = args.includes('--shell-only')
+    if (shellOnly && requireUi) {
+      throw new Error('--shell-only and --require-ui are separate validation modes; use --shell-only by itself')
+    }
+
+    if (shellOnly) {
+      const result = validateNativeLauncherShell(root)
+      console.log(`Native launcher shell OK: ${result.executable}; host=${result.nativeUiHost}; subprocess=${result.chromeSubprocess}; CEF and local UI OK; full Native Client/ROS/game runtime NOT validated`)
+    } else {
+      const result = validateNativeClient(root, { requireUi })
+      const fallbackSummary = result.componentDllFallbacks.length
+        ? `; component DLL fallbacks=${result.componentDllFallbacks.join(', ')}`
+        : ''
+      const nativeUiSummary = result.nativeUiHost
+        ? `; native UI host OK (${result.nativeUiHost}, CEF runtime and static UI)`
+        : ''
+      console.log(`Native client OK: ${result.executable}; CFX runtime OK (CoreRT.dll, CitizenGame.dll, components=${result.componentDllCount}${fallbackSummary}, bin/citizen/gen); ROS DLL OK; TLS DLL OK; subprocesses=${result.subprocessCount}${nativeUiSummary}`)
+    }
   } catch (error) {
     console.error(`Native client validation failed: ${error.message}`)
     process.exitCode = 1

@@ -26,7 +26,12 @@ flowchart LR
 - قرارداد renderer به میزبان در `components/launcher/src/gtmp-native-bridge.d.ts` تعریف شده است.
 - `npm run build:ui` فایل‌های UI را بدون اجرای `electron-builder` می‌سازد.
 - پوستهٔ native اکنون در `code/client/launcher/NativeLauncherUI.cpp` به‌صورت target جداگانهٔ `GTMPLauncherUI.dll` تعریف شده است. `GTMP.exe --launcher-ui` پس از build به plugin dispatch می‌شود؛ CEF، صفحهٔ React محلی و message loop همگی زیر lifecycle native اجرا می‌شوند.
-- `components/launcher/build-native-shell.bat` یک بستهٔ Native-only برای smoke test می‌سازد و عمداً پیش از `electron-builder` متوقف می‌شود. این مسیر هنوز در checkout ویندوزی build یا runtime test نشده است؛ قبولی lifecycle تا اجرای تست‌های مرحلهٔ 5 ثابت نیست.
+- `components/launcher/build-native-shell.bat` برای smoke test فقط Native CEF shell را stage و validate می‌کند و پیش از `electron-builder` متوقف می‌شود. اعتبارسنجی `--shell-only` به‌عمد ROS و بقیهٔ game runtime را تأیید نمی‌کند؛ full-client validator بدون این گزینه همچنان آن‌ها را لازم می‌داند.
+- Windows Release build با `/m:1` و Release postbuild هر دو موفق گزارش شدند. `build-native-shell.bat` نیز UI typecheck/Vite، staging میزبان CEF و UI را انجام داد، اما full-client validation به‌علت نبود `ros-patches-five.dll` در `code\bin\five\release` شکست خورد. آن DLL فقط در payload قبلی و backup با SHA-256 `463EA6F49F57A4CA09E52E65CD37D9A84308722C2E2BD167A7C92D29E7BB0A08` وجود دارد؛ hashهای `GTMP.exe`، `CoreRT.dll` و `CitizenGame.dll` بین payload قدیمی و Release جدید متفاوت‌اند، پس DLL قدیمی را با runtime جدید مخلوط نکن.
+- در سورس checkout ویندوزی، پوشهٔ `code\components\ros-patches-five` وجود ندارد و `config.lua` و solution نیز پروژه‌ای با این نام ندارند. مسیر `--launcher-ui` در `Main.cpp` پیش از راه‌اندازی Native Client/ROS به plugin CEF می‌رود؛ بنابراین smoke CEF باید با shell-only validator انجام شود، نه با تزریق DLL قدیمی. full runtime/ROS هنوز گیت جداگانه و حل‌نشده است.
+- shell-only preflight دستی روی `resources\.native-client-staging` موفق شد: `GTMP.exe`، `GTMPLauncherUI.dll`، Chrome subprocess، فایل‌های CEF، UI index و manifest بررسی شدند؛ Electron و build-only artifact پیدا نشدند. اجرای `GTMP.exe --launcher-ui` با PID `31112` شروع شد، اما WER رویداد APPCRASH در `libcef.dll`، exception `0x80000003` و fault offset `0x5d5a466` ثبت کرد؛ کد خروج نیز `-2147483645` (`STATUS_BREAKPOINT`) بود. لاگ CEF ساخته نشد و process باقیمانده‌ای گزارش نشد. Dump در `C:\Users\amira\AppData\Local\CrashDumps\GTMP.exe.31112.dmp` (6,551,243 bytes) موجود است. Call stack علت را به `CefMessageRouterBrowserSideImpl::AddHandler` در سازندهٔ `LauncherClient` رساند: AddHandler قبل از `CefInitialize` و خارج از CEF UI thread اجرا می‌شد. Source در checkout Agent اصلاح شد تا router در `LauncherApp::OnContextInitialized` ساخته و ثبت شود؛ هنوز روی Windows rebuild/runtime-tested نشده و باید به clone `D:\GTMP` sync شود.
+- پوشهٔ staging همان‌طور باقی است؛ `resources\native-client` و backup بیرونی تغییر نکردند. `build-native-shell.bat` اگر staging موجود باشد fail می‌کند و آن را پاک نمی‌کند. `build-win.bat` در shell-only mode backup را به `resources\\native-client` برنمی‌گرداند؛ مسیر shell-only فقط staging تازه می‌سازد و backup/بستهٔ قبلی را جایگزین نمی‌کند.
+- در Windows، build کامل solution در حالت `CI` برای Debug/x64 با `Build succeeded`, صفر warning و صفر error پایان یافت. ساخت جداگانهٔ `citizen-scripting-v8-v12.4.dll` نیز با کتابخانهٔ کامل V8 موفق شد.
 - bridge فعلی عمداً ناقص است: `client.connect` خطای صریح برمی‌گرداند، self-repair stub است و eventهای progress/deep-link/status هنوز وصل نشده‌اند. Electron و مسیر release آن را حذف یا بازنشسته نکن.
 - `build-win.bat` / `npm run build:win` همچنان installer الکترونی می‌سازند؛ مسیر Native-only را با `build-native-shell.bat` اجرا کن.
 - شاخهٔ این کار `arena/655472f3-gtmp` است. هیچ‌وقت برای این کار branch عوض نکن و از `git reset --hard` یا `git clean` استفاده نکن؛ checkout فعلی فایل‌های تغییرکردهٔ دیگری هم دارد.
@@ -36,7 +41,7 @@ flowchart LR
 | مرحله | کار | معیار عبور |
 |---|---|---|
 | 0 | آماده‌سازی static UI و bridge | `npm run build:ui` موفق؛ انجام شده در محیط Agent |
-| 1 | spike پنجرهٔ native و browser view | اجرای `GTMP.exe --launcher-ui`، نمایش UI static از دیسک و بسته‌شدن تمیز؛ Electron اجرا نشود؛ تست ویندوز هنوز معلق است |
+| 1 | spike پنجرهٔ native و browser view | shell-only preflight موفق؛ launch با exit `0x80000003` غیرعادی تمام شد. نمایش UI، علت exit و بسته‌شدن تمیز هنوز با log/process evidence تأیید نشده است |
 | 2 | vertical slice | OTP → فهرست سرورها → انتخاب سرور → C++ bridge → Native Client؛ یک اتصال واقعی و خطای قابل‌نمایش |
 | 3 | انتقال عملیات میزبان | مسیر GTA، انتخاب پوشه، device ID، window، deep link، گزارش progress/status، repair/update |
 | 4 | parity قابلیت‌ها | باقی صفحه‌ها: تنظیمات، پروفایل/دوستان، فروشگاه/boost، referral، leaderboard، ticket و favorites |
@@ -110,7 +115,7 @@ dir dist
 
 ### 5. Stage و smoke-test کردن native shell — CMD در `D:\GTMP\components\launcher`
 
-این فرمان runtime کامل و UI static را در `resources\native-client` stage و validate می‌کند، اما Electron installer نمی‌سازد. اگر CEF از `vendor\cef` یا `caches\fivereborn\bin` پیدا نشود، `GTMP_CEF_ROOT` را به CEF SDK/runtime تنظیم کن.
+این مسیر فقط shell مستقل CEF را در `resources\.native-client-staging` آماده می‌کند: UI static، `GTMPLauncherUI.dll`، `GTMP_SubProcess_chrome.bin` و CEF. اعتبارسنجی `--shell-only` عمداً ROS، `CoreRT.dll`، `CitizenGame.dll` و subprocessهای بازی را تأیید نمی‌کند؛ برای بستهٔ کامل، full-client validator همچنان لازم است. موفقیت shell-only به معنی آمادگی نصب/اتصال GTA نیست. اگر CEF از `vendor\cef` یا `caches\fivereborn\bin` پیدا نشود، `GTMP_CEF_ROOT` را به CEF SDK/runtime تنظیم کن.
 
 ```bat
 cd /d D:\GTMP\components\launcher
@@ -118,11 +123,19 @@ set GTMP_CEF_ROOT=D:\GTMP\vendor\cef
 build-native-shell.bat
 ```
 
-`GTMP_CEF_ROOT` را فقط وقتی لازم است تنظیم کن؛ اگر CEF در `caches\fivereborn\bin` است، اسکریپت آن را خودکار پیدا می‌کند. پس از موفقیت، پنجره را مستقیماً از native executable اجرا کن:
+`GTMP_CEF_ROOT` را فقط وقتی لازم است تنظیم کن؛ اگر CEF در `caches\fivereborn\bin` است، اسکریپت آن را خودکار پیدا می‌کند. پس از sync نسخهٔ به‌روز اسکریپت‌ها، اجرای زیر روی staging موجود فقط shell را اعتبارسنجی می‌کند و پوشهٔ `resources\native-client` را تغییر نمی‌دهد:
 
 ```bat
-start "" /wait "D:\GTMP\components\launcher\resources\native-client\GTMP.exe" --launcher-ui
+node scripts\validate-native-client.cjs resources\.native-client-staging --shell-only
 ```
+
+فقط پس از موفقیت این اعتبارسنجی، shell را مستقیماً از staging اجرا کن:
+
+```bat
+start "" /wait "D:\GTMP\components\launcher\resources\.native-client-staging\GTMP.exe" --launcher-ui
+```
+
+اگر staging از اجرای قبلی باقی مانده، `build-native-shell.bat` را دوباره اجرا نکن؛ نسخهٔ به‌روز batch عمداً staging موجود را پاک نمی‌کند. پس از نگهداری شواهد و پایان smoke test، آن را دستی به مسیر آرشیوی منتقل کن تا اجرای آینده staging تازه بسازد.
 
 Acceptance smoke test:
 
@@ -151,7 +164,7 @@ Get-CimInstance Win32_Process |
   Format-Table -AutoSize
 ```
 
-در هدف نهایی باید entry و مالک UI، `GTMP.exe` native باشد؛ اجرای Native Client/GTA باید از همان runtime مورد انتظار انجام شود و `electron.exe` در درخت GTMP دیده نشود. **این فرمان را پیش از اضافه‌شدن shell اجرا نکن و از روی نام فرایند به‌تنهایی نتیجهٔ موفقیت ROS نگیر.**
+در هدف نهایی باید entry و مالک UI، `GTMP.exe` native باشد؛ اجرای Native Client/GTA باید از همان runtime مورد انتظار انجام شود و `electron.exe` در درخت GTMP دیده نشود. **این فرمان را برای بررسی vertical slice اجرا کن، نه به‌عنوان جایگزین smoke test پوسته؛ از روی نام فرایند به‌تنهایی نتیجهٔ موفقیت ROS نگیر.**
 
 ## فرمان‌هایی که فعلاً نباید به‌عنوان خروجی Native استفاده شوند
 
@@ -169,8 +182,9 @@ npm run build:win
 
 ## کار بعدی
 
-1. اجرای `fxd gen` و native Release build در clone ویندوزی؛ برطرف‌کردن هر خطای Premake/CEF و ثبت نتیجه.
-2. اجرای `build-native-shell.bat` و تمام smoke testهای مرحلهٔ 5؛ تا انجام آن، lifecycle مستقل از Electron هنوز اثبات نشده است.
-3. راستی‌آزمایی parser `+connect` و `-b...` در `code/components/glue/src/ConnectToNative.cpp`.
-4. پیاده‌سازی vertical slice OTP تا اتصال واقعی و گزارش status/progress؛ سپس انتقال قابلیت‌های باقیمانده.
-5. Electron را تا parity کامل و clean-install test نگه‌دار.
+1. اصلاح `NativeLauncherUI.cpp` را به clone ویندوزی sync کن و target `GTMPLauncherUI` را در Release دوباره بساز؛ فقط DLL جدید را پس از hash-check در staging جایگزین کن.
+2. shell-only preflight را روی staging جدید اجرا کن، سپس `GTMP.exe --launcher-ui` را دوباره اجرا و نمایش UI، CEF subprocess و بسته‌شدن تمیز را تأیید کن.
+3. گیت full Native Client را جدا نگه‌دار: تا وقتی `ros-patches-five.dll` از منبع/بیلد هم‌نسخه و قابل‌بازتولید تأمین نشده، DLL قدیمی را با runtime جدید مخلوط نکن و full-client validation را موفق اعلام نکن.
+4. راستی‌آزمایی parser `+connect` و `-b...` در `code/components/glue/src/ConnectToNative.cpp`.
+5. پیاده‌سازی vertical slice OTP تا اتصال واقعی و گزارش status/progress؛ سپس انتقال قابلیت‌های باقیمانده.
+6. Electron را تا parity کامل و clean-install test نگه‌دار.

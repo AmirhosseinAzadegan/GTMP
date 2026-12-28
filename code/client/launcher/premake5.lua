@@ -149,6 +149,10 @@ local function launcherpersonality_inner(name)
 			"../common/CfxLocale.Win32.cpp",
 		}
 
+		-- This standalone CEF host is compiled by GTMPLauncherUI only; keeping it
+		-- out of the launcher-wide glob also avoids the launcher PCH requirement.
+		removefiles { "NativeLauncherUI.cpp", "**/NativeLauncherUI.cpp" }
+
 		-- remove MAIN-only files so that these don't trigger a rebuild in child procs
 		if not isLauncherPersonality(name) then
 			removefiles {
@@ -199,6 +203,12 @@ local function launcherpersonality_inner(name)
 		
 		pchsource "StdInc.cpp"
 		pchheader "StdInc.h"
+
+		-- If a generated project still includes the plugin source via a glob,
+		-- compile that empty non-plugin translation unit without the launcher's PCH.
+		filter { "files:**/NativeLauncherUI.cpp" }
+			flags { "NoPCH" }
+		filter {}
 
 		add_dependencies { 'vendor:tinyxml2', 'vendor:concurrentqueue' }
 
@@ -299,8 +309,8 @@ if _OPTIONS['game'] == 'five' and os.istarget('windows') then
 		kind 'SharedLib'
 		language 'C++'
 		staticruntime 'Off'
-		defines { 'GTMP_NATIVE_UI_PLUGIN', 'NOMINMAX', 'WIN32_LEAN_AND_MEAN' }
-		flags { 'NoManifest', 'NoImportLib' }
+		defines { 'GTMP_NATIVE_UI_PLUGIN' }
+		flags { 'NoPCH', 'NoManifest', 'NoImportLib' }
 		files { 'NativeLauncherUI.cpp' }
 		includedirs { '../../../vendor/cef/' }
 		libdirs { '../../../vendor/cef/Release/' }

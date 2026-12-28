@@ -5,10 +5,19 @@
  * regarding licensing.
  */
 
+// The launcher projects may still include this file via a source glob and use
+// StdInc.h as their PCH. The standalone CEF target builds this header normally
+// because that project disables PCH.
+#include "StdInc.h"
+
 #if defined(GTMP_NATIVE_UI_PLUGIN)
 
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
 
 #include <windows.h>
 #include <shellapi.h>
@@ -23,7 +32,7 @@
 #include <include/cef_browser.h>
 #include <include/cef_client.h>
 #include <include/cef_command_line.h>
-#include <include/cef_errorcode.h>
+#include <include/internal/cef_types.h> // CEF 144 defines ERR_* codes here.
 #include <include/cef_parser.h>
 #include <include/cef_request.h>
 #include <include/cef_values.h>
@@ -334,6 +343,14 @@ std::string GetArgString(CefRefPtr<CefDictionaryValue> args, const char* key)
 	return args ? args->GetString(key).ToString() : std::string();
 }
 
+void LoadHtml(CefRefPtr<CefFrame> frame, std::string_view html)
+{
+	if (!frame) return;
+
+	const CefString encodedHtml = CefBase64Encode(html.data(), html.size());
+	frame->LoadURL("data:text/html;charset=utf-8;base64," + encodedHtml.ToString());
+}
+
 class LauncherClient;
 
 class NativeQueryHandler final : public CefMessageRouterBrowserSide::Handler
@@ -489,7 +506,6 @@ public:
 private:
 	HWND owner_;
 	std::wstring allowedUiPrefix_;
-	IMPLEMENT_REFCOUNTING(NativeQueryHandler);
 };
 
 class LauncherClient final : public CefClient,
@@ -499,12 +515,26 @@ class LauncherClient final : public CefClient,
 {
 public:
 	LauncherClient(HWND parent, std::wstring allowedUiPrefix, bool uiAvailable)
-		: parent_(parent), allowedUiPrefix_(std::move(allowedUiPrefix)), uiAvailable_(uiAvailable)
+		: parent_(parent),
+		  allowedUiPrefix_(std::move(allowedUiPrefix)),
+		  uiAvailable_(uiAvailable),
+		  queryHandler_(parent_, allowedUiPrefix_)
 	{
+	}
+
+	bool InitializeMessageRouter()
+	{
+		// The CEF message router asserts browser UI-thread affinity. The client
+		// object is created before CefInitialize, so defer router setup until
+		// LauncherApp::OnContextInitialized on CEF's UI thread.
+		if (router_) return true;
+
 		CefMessageRouterConfig config;
 		router_ = CefMessageRouterBrowserSide::Create(config);
-		queryHandler_ = new NativeQueryHandler(parent_, allowedUiPrefix_);
-		router_->AddHandler(queryHandler_, false);
+		if (!router_) return false;
+
+		router_->AddHandler(&queryHandler_, false);
+		return true;
 	}
 
 	CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
@@ -529,13 +559,12 @@ public:
 		browser_ = browser;
 		if (!uiAvailable_ && browser_->GetMainFrame())
 		{
-			browser_->GetMainFrame()->LoadString(
+			LoadHtml(browser_->GetMainFrame(),
 				"<!doctype html><meta charset='utf-8'><title>GTMP Native UI</title>"
 				"<style>body{margin:0;background:#070A12;color:#E6E8EE;font:16px Segoe UI,Arial;display:grid;place-items:center;height:100vh}"
 				"main{max-width:680px;padding:36px;border:1px solid #D4AF3744;border-radius:20px;background:#11162A}h1{color:#FFD86B}code{color:#7DD3FC}</style>"
 				"<main><h1>پوستهٔ Native GTMP آماده است</h1><p>فایل‌های رابط React در این بسته stage نشده‌اند.</p>"
-				"<p>از پوشهٔ <code>components/launcher</code> دستور <code>npm run build:native-ui</code> را اجرا کن.</p></main>",
-				"about:blank");
+				"<p>از پوشهٔ <code>components/launcher</code> دستور <code>npm run build:native-ui</code> را اجرا کن.</p></main>");
 		}
 		PostMessageW(parent_, WM_GTMP_BROWSER_READY, 0, 0);
 	}
@@ -552,25 +581,35 @@ public:
 		PostMessageW(parent_, WM_GTMP_BROWSER_CLOSED, 0, 0);
 	}
 
-	void OnLoadError(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
-		ErrorCode errorCode, const CefString& errorText, const CefString& failedUrl) override
+	void OnLoadError(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame,
+		ErrorCode errorCode, const CefString&, const CefString&) override
 	{
 		if (errorCode == ERR_ABORTED || !frame || !frame->IsMain()) return;
-		frame->LoadString(
+		LoadHtml(frame,
 			"<!doctype html><meta charset='utf-8'><title>GTMP Native UI</title>"
 			"<body style='font:16px Segoe UI,Arial;background:#070A12;color:#E6E8EE;padding:40px'>"
 			"<h2 style='color:#FFD86B'>بارگذاری رابط Native ناموفق بود</h2>"
-			"<p>فایل‌های رابط را دوباره stage کن و مسیر CEF runtime را بررسی کن.</p></body>",
-			failedUrl);
+			"<p>فایل‌های رابط را دوباره stage کن و مسیر CEF runtime را بررسی کن.</p></body>");
 	}
 
 	bool OnBeforeBrowse(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
-		CefRefPtr<CefRequest> request, bool userGesture, bool isRedirect) override
+		CefRefPtr<CefRequest> request, bool userGesture, bool) override
 	{
-		if (router_ && router_->OnBeforeBrowse(browser, frame)) return true;
-
 		const std::wstring url = request->GetURL().ToWString();
-		if (url == L"about:blank" && frame && frame->IsMain() && !uiAvailable_) return false;
+		if (url == L"about:blank" && frame && frame->IsMain() && !uiAvailable_)
+		{
+			if (router_) router_->OnBeforeBrowse(browser, frame);
+			return false;
+		}
+
+		// LoadHtml uses a base64 data URL for the native fallback pages. These
+		// documents cannot use the bridge because NativeQueryHandler accepts only
+		// the staged file:// UI origin.
+		if (url.rfind(L"data:text/html;charset=utf-8;base64,", 0) == 0 && frame && frame->IsMain())
+		{
+			if (router_) router_->OnBeforeBrowse(browser, frame);
+			return false;
+		}
 
 		if (url.rfind(L"http://", 0) == 0 || url.rfind(L"https://", 0) == 0 || url.rfind(L"gt://", 0) == 0)
 		{
@@ -582,6 +621,7 @@ public:
 			&& url.size() >= allowedUiPrefix_.size()
 			&& _wcsnicmp(url.c_str(), allowedUiPrefix_.c_str(), allowedUiPrefix_.size()) == 0)
 		{
+			if (router_) router_->OnBeforeBrowse(browser, frame);
 			return false;
 		}
 		return true;
@@ -608,9 +648,9 @@ private:
 	HWND parent_;
 	std::wstring allowedUiPrefix_;
 	bool uiAvailable_;
+	NativeQueryHandler queryHandler_;
 	CefRefPtr<CefBrowser> browser_;
 	CefRefPtr<CefMessageRouterBrowserSide> router_;
-	CefRefPtr<NativeQueryHandler> queryHandler_;
 	IMPLEMENT_REFCOUNTING(LauncherClient);
 };
 
@@ -709,10 +749,21 @@ public:
 	void OnContextInitialized() override
 	{
 		if (!IsWindow(parent_)) return;
+		if (!client_ || !client_->InitializeMessageRouter())
+		{
+			ShowLauncherError(L"Could not initialize the native CEF message router.");
+			PostMessageW(parent_, WM_CLOSE, 0, 0);
+			return;
+		}
+
 		RECT bounds{};
 		GetClientRect(parent_, &bounds);
 		CefWindowInfo windowInfo;
-		windowInfo.SetAsChild(parent_, bounds);
+		const CefRect browserBounds(
+			0, 0,
+			static_cast<int>(bounds.right - bounds.left),
+			static_cast<int>(bounds.bottom - bounds.top));
+		windowInfo.SetAsChild(parent_, browserBounds);
 
 		CefBrowserSettings browserSettings;
 		CefString(&browserSettings.default_encoding).FromASCII("UTF-8");
