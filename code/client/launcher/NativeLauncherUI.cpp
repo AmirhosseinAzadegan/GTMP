@@ -751,7 +751,7 @@ public:
 		if (!IsWindow(parent_)) return;
 		if (!client_ || !client_->InitializeMessageRouter())
 		{
-			ShowLauncherError(L"Could not initialize the native CEF message router.");
+			MessageBoxW(parent_, L"Could not initialize the native CEF message router.", L"GTMP Native Launcher", MB_OK | MB_ICONERROR);
 			PostMessageW(parent_, WM_CLOSE, 0, 0);
 			return;
 		}
