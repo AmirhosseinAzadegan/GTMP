@@ -100,6 +100,24 @@ std::wstring EnsureUserDataDirectory()
 	return g_userDataDirectory;
 }
 
+void AppendNativeUiDiagnostic(const std::string& message)
+{
+	try
+	{
+		const auto userData = EnsureUserDataDirectory();
+		if (userData.empty()) return;
+
+		const auto logPath = std::filesystem::path(userData) / L"launcher-ui-diagnostics.log";
+		std::ofstream output(logPath, std::ios::binary | std::ios::app);
+		if (!output) return;
+
+		output << GetCurrentProcessId() << '\t' << GetTickCount64() << '\t' << message << "\r\n";
+	}
+	catch (...)
+	{
+	}
+}
+
 std::string WideToUtf8(std::wstring_view value)
 {
 	if (value.empty()) return {};
@@ -557,6 +575,8 @@ public:
 	void OnAfterCreated(CefRefPtr<CefBrowser> browser) override
 	{
 		browser_ = browser;
+		const auto mainFrame = browser_ ? browser_->GetMainFrame() : nullptr;
+		AppendNativeUiDiagnostic("OnAfterCreated url=" + (mainFrame ? mainFrame->GetURL().ToString() : std::string("<no-main-frame>")));
 		if (!uiAvailable_ && browser_->GetMainFrame())
 		{
 			LoadHtml(browser_->GetMainFrame(),
@@ -582,14 +602,41 @@ public:
 	}
 
 	void OnLoadError(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame,
-		ErrorCode errorCode, const CefString&, const CefString&) override
+		ErrorCode errorCode, const CefString& errorText, const CefString& failedUrl) override
 	{
+		const std::string frameUrl = frame ? frame->GetURL().ToString() : std::string("<no-frame>");
+		AppendNativeUiDiagnostic(
+			"OnLoadError code=" + std::to_string(static_cast<int>(errorCode))
+			+ " main=" + (frame && frame->IsMain() ? "1" : "0")
+			+ " failed_url=" + failedUrl.ToString()
+			+ " frame_url=" + frameUrl
+			+ " error=" + errorText.ToString());
 		if (errorCode == ERR_ABORTED || !frame || !frame->IsMain()) return;
 		LoadHtml(frame,
 			"<!doctype html><meta charset='utf-8'><title>GTMP Native UI</title>"
 			"<body style='font:16px Segoe UI,Arial;background:#070A12;color:#E6E8EE;padding:40px'>"
 			"<h2 style='color:#FFD86B'>بارگذاری رابط Native ناموفق بود</h2>"
 			"<p>فایل‌های رابط را دوباره stage کن و مسیر CEF runtime را بررسی کن.</p></body>");
+	}
+
+	void OnLoadEnd(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame, int httpStatusCode) override
+	{
+		if (!frame) return;
+		AppendNativeUiDiagnostic(
+			"OnLoadEnd main=" + std::string(frame->IsMain() ? "1" : "0")
+			+ " status=" + std::to_string(httpStatusCode)
+			+ " url=" + frame->GetURL().ToString());
+	}
+
+	void OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, TerminationStatus status,
+		int errorCode, const CefString& errorString) override
+	{
+		const auto mainFrame = browser ? browser->GetMainFrame() : nullptr;
+		AppendNativeUiDiagnostic(
+			"OnRenderProcessTerminated status=" + std::to_string(static_cast<int>(status))
+			+ " error_code=" + std::to_string(errorCode)
+			+ " error=" + errorString.ToString()
+			+ " url=" + (mainFrame ? mainFrame->GetURL().ToString() : std::string("<no-main-frame>")));
 	}
 
 	bool OnBeforeBrowse(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
@@ -748,9 +795,15 @@ public:
 
 	void OnContextInitialized() override
 	{
-		if (!IsWindow(parent_)) return;
+		AppendNativeUiDiagnostic("OnContextInitialized");
+		if (!IsWindow(parent_))
+		{
+			AppendNativeUiDiagnostic("OnContextInitialized parent window is invalid");
+			return;
+		}
 		if (!client_ || !client_->InitializeMessageRouter())
 		{
+			AppendNativeUiDiagnostic("Message router initialization failed");
 			MessageBoxW(parent_, L"Could not initialize the native CEF message router.", L"GTMP Native Launcher", MB_OK | MB_ICONERROR);
 			PostMessageW(parent_, WM_CLOSE, 0, 0);
 			return;
@@ -767,10 +820,16 @@ public:
 
 		CefBrowserSettings browserSettings;
 		CefString(&browserSettings.default_encoding).FromASCII("UTF-8");
+		AppendNativeUiDiagnostic("CreateBrowser url=" + WideToUtf8(url_));
 		if (!CefBrowserHost::CreateBrowser(windowInfo, client_, url_, browserSettings, nullptr, nullptr))
 		{
+			AppendNativeUiDiagnostic("CefBrowserHost::CreateBrowser returned false");
 			MessageBoxW(parent_, L"The native browser view could not be created.", L"GTMP", MB_OK | MB_ICONERROR);
 			PostMessageW(parent_, WM_CLOSE, 0, 0);
+		}
+		else
+		{
+			AppendNativeUiDiagnostic("CefBrowserHost::CreateBrowser accepted");
 		}
 	}
 
@@ -915,6 +974,13 @@ extern "C" __declspec(dllexport) int WINAPI GTMPLauncherUI_Run()
 		return ERROR_INVALID_NAME;
 	}
 
+	AppendNativeUiDiagnostic(
+		"Launch root=" + WideToUtf8(root.wstring())
+		+ " ui_available=" + std::string(uiAvailable ? "1" : "0")
+		+ " ui_index=" + WideToUtf8(uiIndex.wstring())
+		+ " url=" + WideToUtf8(url)
+		+ " subprocess=" + WideToUtf8(subprocess.wstring()));
+
 	CefMainArgs mainArgs(GetModuleHandleW(nullptr));
 	CefRefPtr<LauncherApp> app = new LauncherApp(nullptr, nullptr, url);
 
@@ -979,8 +1045,10 @@ extern "C" __declspec(dllexport) int WINAPI GTMPLauncherUI_Run()
 	CefString(&settings.locale).FromASCII("en-US");
 	settings.persist_session_cookies = true;
 
+	AppendNativeUiDiagnostic("CefInitialize starting");
 	if (!CefInitialize(mainArgs, settings, app, nullptr))
 	{
+		AppendNativeUiDiagnostic("CefInitialize returned false");
 		g_client = nullptr;
 		client = nullptr;
 		app = nullptr;
@@ -991,6 +1059,7 @@ extern "C" __declspec(dllexport) int WINAPI GTMPLauncherUI_Run()
 		return ERROR_DLL_INIT_FAILED;
 	}
 	g_cefInitialized = true;
+	AppendNativeUiDiagnostic("CefInitialize succeeded");
 
 	ShowWindow(g_mainWindow, SW_SHOW);
 	UpdateWindow(g_mainWindow);
